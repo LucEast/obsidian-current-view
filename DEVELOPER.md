@@ -4,7 +4,8 @@
 
 - Install dependencies: `npm install`.
 - Development build: `npm run dev` (esbuild watch → outputs `main.js` for a test vault).
-- Linting is not configured; rely on TypeScript and tests for feedback.
+- Linting: `npm run lint` (ESLint with the Obsidian plugin rules; warnings do not fail the run).
+- Pull requests run lint, tests with coverage, a version consistency check and the production build via `.github/workflows/ci.yml`.
 
 ## Testing
 
