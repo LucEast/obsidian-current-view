@@ -165,6 +165,16 @@ describe("matchesFilePattern", () => {
     ["c++.md", "note.md", false],
     ["a.md", "a-md-notes.md", false],
     ["[draft", "[draft.md", false],
+    // Patterns with a slash are also matched against the path
+    ["Notes/regex-live.*", "Notes/regex-live-1.md", true],
+    ["Notes/regex-read.*", "Notes/regex-live-1.md", false],
+    ["Notes/regex-live.*", "Other/regex-live-1.md", false],
+    ["^Notes/[^/]+$", "Notes/a.md", true],
+    ["^Notes/[^/]+$", "Notes/sub/a.md", false],
+    ["^Notes/.*\\.md$", "Notes/a.md", true],
+    ["Notes/.*.md", "Notes/a.md", true],
+    ["Notes", "Notes/a.md", false],
+    ["Notes/.*", "Notes/image.png", false],
   ])("%s on %s is %s", (pattern, path, expected) => {
     expect(matchesFilePattern(pattern, new TFile(path))).toBe(expected);
   });

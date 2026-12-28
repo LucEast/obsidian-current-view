@@ -293,7 +293,7 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName("File pattern rules").setHeading();
     
     new Setting(containerEl)
-      .setDesc("Match files using regex patterns or exact paths. Use the context menu (right-click) on files to quickly lock them. Examples: \" - All$\" (files ending with \" - all\"), \"^2024-\" (files starting with \"2024-\"). Note: File patterns override folder rules for matching files.");
+      .setDesc("Match files using regex patterns or exact paths. Use the context menu (right-click) on files to quickly lock them. Examples: \" - All$\" (files ending with \" - all\"), \"^2024-\" (files starting with \"2024-\"), \"^Notes/draft\" (files in \"Notes\" starting with \"draft\"). Patterns are matched against the file name without \".md\". Patterns containing \"/\" are also matched against the full path. Note: File patterns override folder rules for matching files.");
 
     new Setting(containerEl)
       .setName("Add file pattern")

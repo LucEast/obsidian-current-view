@@ -14,8 +14,9 @@ export const getFileTags = (app: App, file: TFile | null): string[] => {
 };
 
 // File locks are stored as paths. They must not be interpreted as regex, because
-// file names may contain special characters (e.g. "c++.md").
-const isMarkdownPath = (pattern: string): boolean => /[^\\]\.md$/i.test(pattern.trim());
+// file names may contain special characters (e.g. "c++.md"). A "*" indicates a regex
+// such as "Notes/.*.md".
+const isMarkdownPath = (pattern: string): boolean => /^[^*]*[^\\*]\.md$/i.test(pattern.trim());
 
 const parseRegex = (pattern: string): RegExp | null => {
   try {
@@ -28,13 +29,19 @@ const parseRegex = (pattern: string): RegExp | null => {
 export const isValidFilePattern = (pattern: string): boolean =>
   isMarkdownPath(pattern) || parseRegex(pattern) !== null;
 
-/** Matches a file by its exact path or by a regex on its name without extension. */
+/**
+ * Matches a file by its exact path or by a regex on its name without extension.
+ * A regex containing a slash is also tested against the path, with and without extension.
+ */
 export const matchesFilePattern = (pattern: string, file: TFile): boolean => {
   if (normalizePath(pattern) === normalizePath(file.path)) return true;
   if (isMarkdownPath(pattern)) return false;
   // View modes only exist for notes, so patterns do not apply to other file types.
   if (file.extension !== "md") return false;
-  return parseRegex(pattern)?.test(file.basename) ?? false;
+  const regex = parseRegex(pattern);
+  if (!regex) return false;
+  if (regex.test(file.basename)) return true;
+  return pattern.includes("/") && (regex.test(file.path) || regex.test(file.path.slice(0, -3)));
 };
 
 export type ViewLockMode = "reading" | "source" | "live";
