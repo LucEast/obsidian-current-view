@@ -13,13 +13,34 @@ export const getFileTags = (app: App, file: TFile | null): string[] => {
     .map((t) => t.replace(/^#/, "").toLowerCase().trim());
 };
 
+// File locks are stored as paths. They must not be interpreted as regex, because
+// file names may contain special characters (e.g. "c++.md").
+const isMarkdownPath = (pattern: string): boolean => /[^\\]\.md$/i.test(pattern.trim());
+
+const parseRegex = (pattern: string): RegExp | null => {
+  try {
+    return new RegExp(pattern);
+  } catch {
+    return null;
+  }
+};
+
+export const isValidFilePattern = (pattern: string): boolean =>
+  isMarkdownPath(pattern) || parseRegex(pattern) !== null;
+
+/** Matches a file by its exact path or by a regex on its name without extension. */
+export const matchesFilePattern = (pattern: string, file: TFile): boolean => {
+  if (normalizePath(pattern) === normalizePath(file.path)) return true;
+  if (isMarkdownPath(pattern)) return false;
+  return parseRegex(pattern)?.test(file.basename) ?? false;
+};
+
 export type ViewLockMode = "reading" | "source" | "live";
 
 export const collectMatchedRules = (
   app: App,
   settings: CurrentViewSettings,
-  file: TFile | null,
-  filenameMatch: (pattern: string) => boolean
+  file: TFile | null
 ): string[] => {
   const matchedRuleModes: string[] = [];
 
@@ -49,10 +70,7 @@ export const collectMatchedRules = (
   for (const { pattern, mode } of settings.filePatterns) {
     if (!pattern || !mode) continue;
     if (!file) continue;
-    const normalizedPattern = normalizePath(pattern);
-    const normalizedFile = normalizePath(file.path);
-    const directMatch = normalizedPattern === normalizedFile || filenameMatch(pattern);
-    if (!directMatch) continue;
+    if (!matchesFilePattern(pattern, file)) continue;
     matchedRuleModes.push(mode);
   }
 

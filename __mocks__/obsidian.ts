@@ -7,7 +7,27 @@ export class Plugin {
   }
   addSettingTab() {}
   registerEvent() {}
+  async loadData(): Promise<unknown> {
+    return null;
+  }
+  async saveData() {}
 }
+
+export class Notice {
+  static instances: Notice[] = [];
+  hidden = false;
+  constructor(
+    public message: unknown,
+    public duration?: number
+  ) {
+    Notice.instances.push(this);
+  }
+  hide() {
+    this.hidden = true;
+  }
+}
+
+export const setIcon = () => undefined;
 
 export class PluginSettingTab {
   app: App;
@@ -53,6 +73,7 @@ export class Setting {
 
 export class MarkdownView {
   file: TFile | null;
+  leaf?: WorkspaceLeaf;
   private mode: "preview" | "source";
   constructor(file: TFile | null = null) {
     this.file = file;
@@ -65,11 +86,16 @@ export class MarkdownView {
 
 export class TFile {
   basename: string;
+  extension: string;
   parent: TFolder | null;
   path: string;
   constructor(path: string) {
     this.path = path;
-    this.basename = path.split("/").pop() || path;
+    const name = path.split("/").pop() || path;
+    const dot = name.lastIndexOf(".");
+    // Like in Obsidian, the basename does not contain the extension.
+    this.basename = dot > 0 ? name.slice(0, dot) : name;
+    this.extension = dot > 0 ? name.slice(dot + 1) : "";
     this.parent = null;
   }
 }
