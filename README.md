@@ -51,6 +51,16 @@ Right-click any file or folder in the File Explorer or [Notebook Navigator](http
   <img src="assets/context-menu-lock.gif" alt="Lock view mode from context menu" width="600" />
 </p>
 
+### ⌨️ Commands
+Available in the command palette while a note is open. You can assign hotkeys to them in Obsidian's settings.
+
+| Command | What it does |
+|---------|--------------|
+| **Lock current note to Reading / Live Preview / Source** | Locks the note and switches its mode right away |
+| **Remove lock from current note** | Removes the lock and applies the remaining rules |
+| **Re-apply view mode rules** | Restores the mode set by your rules after switching manually |
+| **Explain current view mode** | Shows which rule sets the current mode |
+
 ### 🏷️ Visual Lock Indicators
 See at a glance which files and folders are locked with inline icon badges:
 - 📖 **Book icon** – Locked to Reading mode
@@ -172,7 +182,7 @@ Any note with `tags: [sent]` in its frontmatter will automatically open in Readi
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Show explorer icons** | Display lock icons next to files/folders in File Explorer and Notebook Navigator | `true` |
-| **Show lock notifications** | Show notice when locking/unlocking via context menu | `true` |
+| **Show lock notifications** | Show notice when locking/unlocking via context menu or command | `true` |
 
 ### Rules Configuration
 

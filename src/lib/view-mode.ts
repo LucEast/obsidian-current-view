@@ -2,10 +2,10 @@ export type ViewMode = "reading" | "source" | "live";
 
 export type ModeSource = "rule" | "frontmatter";
 
-const VALID_MODES: ViewMode[] = ["reading", "source", "live"];
+export const VIEW_MODES: ViewMode[] = ["reading", "live", "source"];
 
 const isValidMode = (value: string | null | undefined): value is ViewMode => {
-  return !!value && (VALID_MODES as string[]).includes(value);
+  return !!value && (VIEW_MODES as string[]).includes(value);
 };
 
 export const normalizeFrontmatterMode = (value: unknown): ViewMode | null => {

@@ -95,7 +95,7 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Show lock notifications")
-      .setDesc("Display a notice when locking or unlocking files/folders via context menu.")
+      .setDesc("Display a notice when locking or unlocking files/folders via context menu or command.")
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.showLockNotifications)

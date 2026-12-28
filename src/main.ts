@@ -18,6 +18,8 @@ import {
   migrateFileLocks,
 } from "./config/settings";
 import { explainViewMode } from "./lib/rules";
+import { getDefaultViewMode } from "./lib/default-view-mode";
+import { registerCommands } from "./commands";
 import { ChangeNoticeGate } from "./lib/change-notice-gate";
 import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } from "./ui/context-menu";
 import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, decorateNotebookNavigator } from "./ui/notebook-navigator";
@@ -44,6 +46,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     await migrateFileLocks(this.settings, () => this.saveSettings());
 
     this.addSettingTab(new CurrentViewSettingsTab(this.app, this));
+    registerCommands(this);
 
     this.openedFiles = resetOpenedNotes(this.app);
 
@@ -268,14 +271,6 @@ function resetOpenedNotes(app: App): string[] {
   });
   return openedFiles;
 }
-
-/** Obsidian's default view mode for new tabs. */
-export const getDefaultViewMode = (app: App): ViewMode => {
-  // @ts-ignore - getConfig is not part of the public API.
-  if (app.vault.getConfig("defaultViewMode") === "preview") return "reading";
-  // @ts-ignore
-  return app.vault.getConfig("livePreview") === false ? "source" : "live";
-};
 
 const setLeafViewMode = async (leaf: WorkspaceLeaf, view: MarkdownView, mode: ViewMode) => {
   const viewState = leaf.getViewState() as ViewState & { state?: MarkdownViewState };
