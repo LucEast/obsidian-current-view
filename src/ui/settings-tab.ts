@@ -106,6 +106,18 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
+      .setName("Show view mode in status bar")
+      .setDesc("Display the view mode of the active note and the rule behind it. Click it to see all matching rules. Not available on mobile.")
+      .addToggle((toggle) => {
+        toggle
+          .setValue(this.plugin.settings.showStatusBar)
+          .onChange(async (value) => {
+            this.plugin.settings.showStatusBar = value;
+            await this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(containerEl)
       .setName("Frontmatter change detection")
       .setDesc(
         "When the frontmatter view mode key of the active note changes, update the view without requiring a file switch."

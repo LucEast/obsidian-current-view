@@ -61,6 +61,9 @@ Available in the command palette while a note is open. You can assign hotkeys to
 | **Re-apply view mode rules** | Restores the mode set by your rules after switching manually |
 | **Explain current view mode** | Shows which rule sets the current mode |
 
+### ❓ Why This Mode?
+Enable **Show view mode in status bar** to see the mode of the active note and the rule behind it, for example `Reading · Folder: Docs`. Click it to see all matching rules, lock the note, or re-apply the rules. On mobile, use the **Explain current view mode** command instead.
+
 ### 🏷️ Visual Lock Indicators
 See at a glance which files and folders are locked with inline icon badges:
 - 📖 **Book icon** – Locked to Reading mode
@@ -183,6 +186,7 @@ Any note with `tags: [sent]` in its frontmatter will automatically open in Readi
 |---------|-------------|---------|
 | **Show explorer icons** | Display lock icons next to files/folders in File Explorer and Notebook Navigator | `true` |
 | **Show lock notifications** | Show notice when locking/unlocking via context menu or command | `true` |
+| **Show view mode in status bar** | Show the mode of the active note and the rule behind it (desktop only) | `false` |
 
 ### Rules Configuration
 

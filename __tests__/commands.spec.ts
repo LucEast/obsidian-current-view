@@ -1,3 +1,4 @@
+import { Menu, Platform } from "obsidian";
 import { notices, restoreEnvironment, setupPlugin, stubEnvironment } from "./helpers/plugin";
 
 vi.mock("../src/ui/notebook-navigator", () => ({
@@ -12,6 +13,8 @@ beforeEach(stubEnvironment);
 afterEach(restoreEnvironment);
 
 const inDocs = { folderRules: [{ path: "docs", mode: `${key}: reading` }] };
+type MockMenu = { items: { title: string; checked: boolean; callback: () => unknown }[] };
+const lastMenu = () => (Menu as unknown as { last: MockMenu }).last;
 
 describe("commands", () => {
   test("are only available for an open note", async () => {
@@ -82,5 +85,69 @@ describe("commands", () => {
     await runCommand("explain-view-mode");
 
     expect(notices()[0].message).toBe("View mode: Reading\nReason: Folder: docs → Reading");
+  });
+});
+
+describe("status bar", () => {
+  afterEach(() => {
+    Platform.isMobile = false;
+  });
+
+  test("is hidden by default and on mobile", async () => {
+    expect((await setupPlugin({})).statusBar.exists).toBe(false);
+    Platform.isMobile = true;
+    expect((await setupPlugin({ showStatusBar: true })).statusBar.exists).toBe(false);
+  });
+
+  test("can be toggled in the settings", async () => {
+    const { plugin, statusBar } = await setupPlugin({});
+    plugin.settings.showStatusBar = true;
+    await plugin.saveSettings();
+    expect(statusBar.exists).toBe(true);
+    plugin.settings.showStatusBar = false;
+    await plugin.saveSettings();
+    expect(statusBar.exists).toBe(false);
+  });
+
+  test("follows the active note and manual changes", async () => {
+    const { createLeaf, open, switchTo, statusBar } = await setupPlugin({
+      ...inDocs,
+      showStatusBar: true,
+    });
+    expect(statusBar.classes.has("current-view-hidden")).toBe(true);
+
+    const leaf = createLeaf("docs/note.md");
+    await open(leaf);
+    expect(statusBar.text).toBe("Reading · Folder: docs");
+    expect(statusBar.classes.has("current-view-hidden")).toBe(false);
+
+    await switchTo(leaf, "source");
+    expect(statusBar.text).toBe("Live Preview · Rule: Reading");
+  });
+
+  test("menu lists matching rules, marks the winner and can lock the note", async () => {
+    const { createLeaf, open, statusBar, modeOf } = await setupPlugin({
+      ...inDocs,
+      filePatterns: [{ pattern: "^note", mode: `${key}: live` }],
+      showStatusBar: true,
+    });
+    const leaf = createLeaf("docs/note.md");
+    await open(leaf);
+
+    statusBar.click();
+
+    const { items } = lastMenu();
+    expect(items.map(({ title, checked }) => [title, checked])).toEqual([
+      ["Pattern: ^note → Live Preview", true],
+      ["Folder: docs → Reading", false],
+      ["Lock Reading", false],
+      ["Lock Live Preview", false],
+      ["Lock Source", false],
+      ["Re-apply rules", false],
+    ]);
+
+    await items[4].callback();
+    expect(modeOf(leaf)).toBe("source");
+    expect(statusBar.text).toBe("Source · File lock");
   });
 });

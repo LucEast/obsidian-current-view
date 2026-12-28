@@ -26,6 +26,7 @@ This is an Obsidian plugin that automatically sets view modes (Reading, Live Pre
 - `src/lib/describe.ts` - Texts that explain a view mode, used by the status bar and the explain command.
 - `src/commands.ts` / `src/note-actions.ts` - Command palette commands and the actions on the active note they share with the status bar.
 - `src/ui/context-menu.ts` - File explorer context menu integration and lock badge decorations.
+- `src/ui/status-bar.ts` - Optional status bar item with the current mode and its reason.
 - `src/ui/settings-tab.ts` - Plugin settings UI.
 
 ### View Mode Priority

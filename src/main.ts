@@ -20,6 +20,7 @@ import {
 import { explainViewMode } from "./lib/rules";
 import { getDefaultViewMode } from "./lib/default-view-mode";
 import { registerCommands } from "./commands";
+import { ViewModeStatusBar } from "./ui/status-bar";
 import { ChangeNoticeGate } from "./lib/change-notice-gate";
 import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } from "./ui/context-menu";
 import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, decorateNotebookNavigator } from "./ui/notebook-navigator";
@@ -39,6 +40,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
   private activeNotice: Notice | undefined;
   private changeNoticeGate = new ChangeNoticeGate();
   private recentlyCreated = new Set<string>();
+  private statusBar = new ViewModeStatusBar(this);
 
   async onload() {
     await this.loadSettings();
@@ -179,6 +181,14 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       })
     );
 
+    // Obsidian fires layout-change whenever the view mode of a note changes.
+    const updateStatusBar = () => this.statusBar.update();
+    this.registerEvent(this.app.workspace.on("layout-change", updateStatusBar));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", updateStatusBar));
+    this.registerEvent(this.app.workspace.on("file-open", updateStatusBar));
+    this.registerEvent(this.app.metadataCache.on("changed", updateStatusBar));
+    updateStatusBar();
+
     const refreshDecorations = () => {
       decorateFileExplorer(this);
       decorateNotebookNavigator(this);
@@ -239,6 +249,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
 
   async saveSettings() {
     await this.saveData(this.settings);
+    this.statusBar.update();
   }
 
   onunload() {
