@@ -1,3 +1,17 @@
+# [1.7.0-beta.1](https://github.com/LucEast/obsidian-current-view/compare/1.6.5...1.7.0-beta.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* defer view mode switch for Templater folder templates ([#58](https://github.com/LucEast/obsidian-current-view/issues/58)) ([bc2cafd](https://github.com/LucEast/obsidian-current-view/commit/bc2cafd87a07e1fc362415505f4e9a15f5c41380))
+* defer view mode switch for Templater folder templates ([#58](https://github.com/LucEast/obsidian-current-view/issues/58)) ([be7c0d6](https://github.com/LucEast/obsidian-current-view/commit/be7c0d62eedce9cb64932cab33d57ff21000cd88))
+
+
+### Features
+
+* add commands to lock notes, re-apply rules, and explain the view mode ([bf45d14](https://github.com/LucEast/obsidian-current-view/commit/bf45d1499621f709a58166887861c27738a6d762))
+* show the view mode and its reason in the status bar ([94955e1](https://github.com/LucEast/obsidian-current-view/commit/94955e10e8e33109dfb12a48644e986b5dc46157))
+
 ## [1.6.5](https://github.com/LucEast/obsidian-current-view/compare/1.6.4...1.6.5) (2026-12-28)
 
 
