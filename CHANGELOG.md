@@ -1,3 +1,11 @@
+## [1.6.5](https://github.com/LucEast/obsidian-current-view/compare/1.6.4...1.6.5) (2026-12-28)
+
+
+### Bug Fixes
+
+* ignore invalid file patterns and match locked files by exact path ([6ca99d7](https://github.com/LucEast/obsidian-current-view/commit/6ca99d733a48586d478e159a819ee60676926654))
+* show frontmatter change notification at most once per file visit ([3caa9f1](https://github.com/LucEast/obsidian-current-view/commit/3caa9f12b525e191f6a054e22a8f4bdccdd55c7b)), closes [#67](https://github.com/LucEast/obsidian-current-view/issues/67)
+
 ## [1.6.4](https://github.com/LucEast/obsidian-current-view/compare/1.6.3...1.6.4) (2026-10-14)
 
 
