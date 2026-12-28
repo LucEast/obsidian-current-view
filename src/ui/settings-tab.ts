@@ -1,6 +1,7 @@
 import { App, PluginSettingTab, Setting, setIcon } from "obsidian";
 import type CurrentViewSettingsPlugin from "../main";
 import { VIEW_MODE_ICON_DEFAULTS } from "../lib/icons";
+import { isValidFilePattern } from "../lib/rules";
 import { decorateFileExplorer } from "./context-menu";
 import { decorateNotebookNavigator } from "./notebook-navigator";
 
@@ -307,9 +308,17 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
 
       const s = new Setting(this.containerEl)
         .addSearch((cb) => {
+          const showValidity = (pattern: string) => {
+            const valid = isValidFilePattern(pattern);
+            cb.inputEl.toggleClass("current-view-invalid", !valid);
+            cb.inputEl.setAttribute("aria-invalid", String(!valid));
+            cb.inputEl.title = valid ? "" : "Invalid regular expression. This rule is ignored.";
+          };
+          showValidity(file.pattern);
           cb.setPlaceholder(`Example: " - All$" or "1900-01")`)
             .setValue(file.pattern)
             .onChange(async (value) => {
+              showValidity(value);
               if (
                 value &&
                 this.plugin.settings.filePatterns.some((e) => e.pattern == value)

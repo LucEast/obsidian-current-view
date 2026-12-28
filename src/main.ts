@@ -106,12 +106,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         }
       }
 
-      const matchedRuleModes = collectMatchedRules(
-        this.app,
-        this.settings,
-        view.file,
-        (pattern) => (view.file ? view.file.basename.match(pattern) !== null : false)
-      );
+      const matchedRuleModes = collectMatchedRules(this.app, this.settings, view.file);
 
       const rawState = leaf.getViewState();
       const typedState = rawState as ViewState & { state: MarkdownViewState };
@@ -225,12 +220,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
             fileCache?.frontmatter?.[this.settings.customFrontmatterKey] ?? null;
 
           const { mode: resolvedMode } = resolveViewModeDecision({
-            matchedRuleModes: collectMatchedRules(
-              this.app,
-              this.settings,
-              file,
-              (pattern) => file.basename.match(pattern) !== null
-            ),
+            matchedRuleModes: collectMatchedRules(this.app, this.settings, file),
             frontmatterValue: newFrontmatterValue,
             customFrontmatterKey: this.settings.customFrontmatterKey,
           });
