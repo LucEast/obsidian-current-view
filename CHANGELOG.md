@@ -1,3 +1,10 @@
+# [1.7.0-beta.2](https://github.com/LucEast/obsidian-current-view/compare/1.7.0-beta.1...1.7.0-beta.2) (2026-12-28)
+
+
+### Features
+
+* match file patterns containing a slash against the full path ([c684a93](https://github.com/LucEast/obsidian-current-view/commit/c684a93a6b8892e4e5afc292ca01e04c8368c4d4))
+
 # [1.7.0-beta.1](https://github.com/LucEast/obsidian-current-view/compare/1.6.5...1.7.0-beta.1) (2026-12-28)
 
 
