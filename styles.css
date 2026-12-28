@@ -54,3 +54,10 @@ input.current-view-invalid {
 .current-view-hidden {
   display: none;
 }
+
+/* Settings: number of notes matched by a file pattern */
+.current-view-match-count {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}

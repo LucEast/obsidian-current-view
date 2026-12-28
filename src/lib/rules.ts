@@ -30,18 +30,32 @@ export const isValidFilePattern = (pattern: string): boolean =>
   isMarkdownPath(pattern) || parseRegex(pattern) !== null;
 
 /**
- * Matches a file by its exact path or by a regex on its name without extension.
+ * Matches files by exact path or by a regex on their name without extension.
  * A regex containing a slash is also tested against the path, with and without extension.
  */
-export const matchesFilePattern = (pattern: string, file: TFile): boolean => {
-  if (normalizePath(pattern) === normalizePath(file.path)) return true;
-  if (isMarkdownPath(pattern)) return false;
-  // View modes only exist for notes, so patterns do not apply to other file types.
-  if (file.extension !== "md") return false;
-  const regex = parseRegex(pattern);
-  if (!regex) return false;
-  if (regex.test(file.basename)) return true;
-  return pattern.includes("/") && (regex.test(file.path) || regex.test(file.path.slice(0, -3)));
+const createFileMatcher = (pattern: string): ((file: TFile) => boolean) => {
+  const exactPath = normalizePath(pattern);
+  const regex = isMarkdownPath(pattern) ? null : parseRegex(pattern);
+  const matchesPath = pattern.includes("/");
+
+  return (file) => {
+    if (exactPath === normalizePath(file.path)) return true;
+    // View modes only exist for notes, so patterns do not apply to other file types.
+    if (!regex || file.extension !== "md") return false;
+    if (regex.test(file.basename)) return true;
+    return matchesPath && (regex.test(file.path) || regex.test(file.path.slice(0, -3)));
+  };
+};
+
+export const matchesFilePattern = (pattern: string, file: TFile): boolean =>
+  createFileMatcher(pattern)(file);
+
+/** Tells how many of the given files a pattern matches, for display in the settings. */
+export const describePatternMatches = (pattern: string, files: TFile[]): string => {
+  if (!pattern) return "";
+  if (!isValidFilePattern(pattern)) return "invalid regex";
+  const count = files.filter(createFileMatcher(pattern)).length;
+  return `matches ${count} ${count === 1 ? "file" : "files"}`;
 };
 
 export type ViewLockMode = "reading" | "source" | "live";
