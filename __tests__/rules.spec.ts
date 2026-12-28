@@ -1,4 +1,10 @@
-import { getFileTags, collectMatchedRules, resolveLockModeForPath } from "../src/lib/rules";
+import {
+  getFileTags,
+  collectMatchedRules,
+  isValidFilePattern,
+  matchesFilePattern,
+  resolveLockModeForPath,
+} from "../src/lib/rules";
 import { App, TFile } from "obsidian";
 import type { CurrentViewSettings } from "../src/config/settings";
 
@@ -84,7 +90,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file, () => false);
+    const result = collectMatchedRules(app, settings, file);
     expect(result).toEqual([`${key}: reading`]);
   });
 
@@ -95,7 +101,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file, () => false);
+    const result = collectMatchedRules(app, settings, file);
     expect(result).toEqual([]);
   });
 
@@ -106,7 +112,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "#sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file, () => false);
+    const result = collectMatchedRules(app, settings, file);
     expect(result).toEqual([`${key}: reading`]);
   });
 
@@ -117,7 +123,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "", mode: `${key}: reading` }, { tag: "sent", mode: "" }],
     });
 
-    const result = collectMatchedRules(app, settings, file, () => false);
+    const result = collectMatchedRules(app, settings, file);
     expect(result).toEqual([]);
   });
 
@@ -129,7 +135,7 @@ describe("collectMatchedRules – tag rules", () => {
       filePatterns: [{ pattern: "note.md", mode: `${key}: source` }],
     });
 
-    const result = collectMatchedRules(app, settings, file, () => false);
+    const result = collectMatchedRules(app, settings, file);
     // file pattern is pushed last → last wins in resolveViewModeDecision
     expect(result).toEqual([`${key}: reading`, `${key}: source`]);
   });
@@ -142,9 +148,35 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file, () => false);
+    const result = collectMatchedRules(app, settings, file);
     // folder rule first, tag rule second → tag rule wins
     expect(result).toEqual([`${key}: live`, `${key}: reading`]);
+  });
+});
+
+describe("matchesFilePattern", () => {
+  test.each([
+    ["^2024-", "daily/2024-01-15.md", true],
+    [" - All$", "Tasks - All.md", true],
+    ["^\\d{4}-\\d{2}-\\d{2}$", "2024-01-15.md", true],
+    ["^2024-", "2023-01-15.md", false],
+    ["code/c++.md", "Code/C++.md", true],
+    ["c++.md", "note.md", false],
+    ["a.md", "a-md-notes.md", false],
+    ["[draft", "[draft.md", false],
+  ])("%s on %s is %s", (pattern, path, expected) => {
+    expect(matchesFilePattern(pattern, new TFile(path))).toBe(expected);
+  });
+});
+
+describe("isValidFilePattern", () => {
+  test.each([
+    ["^2024-", true],
+    ["c++.md", true],
+    ["", true],
+    ["[draft", false],
+  ])("%s is %s", (pattern, expected) => {
+    expect(isValidFilePattern(pattern)).toBe(expected);
   });
 });
 

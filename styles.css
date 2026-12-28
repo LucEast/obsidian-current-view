@@ -44,3 +44,8 @@
 .nav-folder-title.is-active .current-view-lock svg {
   color: var(--text-on-accent);
 }
+
+/* Settings: file pattern with an invalid regular expression */
+input.current-view-invalid {
+  border-color: var(--text-error);
+}

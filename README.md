@@ -126,7 +126,7 @@ Mode: reading
 **🗓️ Daily notes:**
 ```yaml
 # Match pattern like "2024-01-15.md"
-Pattern: ^\d{4}-\d{2}-\d{2}\.md$
+Pattern: ^\d{4}-\d{2}-\d{2}$
 Mode: live
 ```
 
@@ -178,7 +178,7 @@ Any note with `tags: [sent]` in its frontmatter will automatically open in Readi
 
 - **Folder Rules**: Apply view mode to all notes in a folder (context menu locks write here)
 - **Tag Rules**: Apply view mode to notes that have a specific tag
-- **File Patterns**: RegEx patterns or exact file paths (context menu file locks write here)
+- **File Patterns**: RegEx patterns, matched against the file name without `.md`, or exact file paths ending in `.md` (context menu file locks write here)
 
 ---
 
