@@ -7,7 +7,6 @@ import {
   TFolder,
   debounce,
   ViewState,
-  Menu,
   Notice,
   EventRef,
 } from "obsidian";
@@ -99,7 +98,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
           };
 
           ref = this.app.workspace.on(
-            "templater:all-templates-executed" as any,
+            "templater:all-templates-executed",
             applyDeferredViewMode
           );
           timeout = window.setTimeout(applyDeferredViewMode, TEMPLATER_FALLBACK_TIMEOUT_MS);
@@ -274,14 +273,14 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     );
 
     this.registerEvent(
-      this.app.workspace.on("file-menu" as any, (menu: Menu, file: TFile | TFolder) => {
+      this.app.workspace.on("file-menu", (menu, file) => {
         const target: LockTarget = file instanceof TFolder ? "folder" : "file";
         addLockMenuItems(menu, file.path, target, this);
       })
     );
 
     this.registerEvent(
-      this.app.workspace.on("folder-menu" as any, (menu: Menu, folder: TFolder) => {
+      this.app.workspace.on("folder-menu", (menu, folder) => {
         addLockMenuItems(menu, folder.path, "folder", this);
       })
     );

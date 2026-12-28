@@ -4,6 +4,7 @@ import type { ViewLockMode } from "../lib/rules";
 import { normalizePath } from "../config/settings";
 import { resolveLockModeForPath } from "../lib/rules";
 import { getModeIcon } from "../lib/icons";
+import type { FileExplorerItem, FileExplorerView } from "../types/obsidian-internals";
 
 export type LockTarget = "file" | "folder";
 
@@ -91,8 +92,7 @@ export const removeLock = async (
 export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
   const leaves = plugin.app.workspace.getLeavesOfType("file-explorer");
   leaves.forEach((leaf) => {
-    const view: any = leaf.view;
-    const items: Record<string, any> | undefined = view?.fileItems;
+    const items = (leaf.view as FileExplorerView | undefined)?.fileItems;
     if (!items) return;
 
     Object.entries(items).forEach(([path, item]) => {
@@ -121,14 +121,14 @@ export const decorateFileExplorer = (plugin: CurrentViewSettingsPlugin) => {
   });
 };
 
-const getTitleElement = (item: any): HTMLElement | null => {
+const getTitleElement = (item: FileExplorerItem | undefined): HTMLElement | null => {
   const candidates: Array<HTMLElement | null | undefined> = [
-    item?.titleInnerEl as HTMLElement | undefined,
-    item?.titleEl as HTMLElement | undefined,
-    item?.selfEl?.querySelector?.(".nav-file-title-content") as HTMLElement | undefined,
-    item?.selfEl?.querySelector?.(".nav-folder-title-content") as HTMLElement | undefined,
-    item?.selfEl?.querySelector?.(".nav-file-title") as HTMLElement | undefined,
-    item?.selfEl?.querySelector?.(".nav-folder-title") as HTMLElement | undefined,
+    item?.titleInnerEl,
+    item?.titleEl,
+    item?.selfEl?.querySelector?.<HTMLElement>(".nav-file-title-content"),
+    item?.selfEl?.querySelector?.<HTMLElement>(".nav-folder-title-content"),
+    item?.selfEl?.querySelector?.<HTMLElement>(".nav-file-title"),
+    item?.selfEl?.querySelector?.<HTMLElement>(".nav-folder-title"),
   ];
   return candidates.find((el) => !!el) || null;
 };
