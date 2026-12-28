@@ -192,7 +192,7 @@ Any note with `tags: [sent]` in its frontmatter will automatically open in Readi
 
 - **Folder Rules**: Apply view mode to all notes in a folder (context menu locks write here)
 - **Tag Rules**: Apply view mode to notes that have a specific tag
-- **File Patterns**: RegEx patterns, matched against the file name without `.md`, or exact file paths ending in `.md` (context menu file locks write here). Patterns containing a `/`, such as `^Notes/draft`, are also matched against the full path
+- **File Patterns**: RegEx patterns, matched against the file name without `.md`, or exact file paths ending in `.md` (context menu file locks write here). Patterns containing a `/`, such as `^Notes/draft`, are also matched against the full path. The settings show how many notes each pattern matches
 
 ---
 

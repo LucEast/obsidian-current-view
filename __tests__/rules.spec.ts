@@ -1,6 +1,7 @@
 import {
   getFileTags,
   collectMatchedRules,
+  describePatternMatches,
   explainViewMode,
   isValidFilePattern,
   matchesFilePattern,
@@ -177,6 +178,23 @@ describe("matchesFilePattern", () => {
     ["Notes/.*", "Notes/image.png", false],
   ])("%s on %s is %s", (pattern, path, expected) => {
     expect(matchesFilePattern(pattern, new TFile(path))).toBe(expected);
+  });
+});
+
+describe("describePatternMatches", () => {
+  const files = ["Notes/regex-live-1.md", "Notes/regex-live-2.md", "Notes/c++.md", "other.md"].map(
+    (path) => new TFile(path)
+  );
+
+  test.each([
+    ["Notes/regex-live.*", "matches 2 files"],
+    ["^other$", "matches 1 file"],
+    ["notes/c++.md", "matches 1 file"],
+    ["^nothing", "matches 0 files"],
+    ["[draft", "invalid regex"],
+    ["", ""],
+  ])("%s: %s", (pattern, expected) => {
+    expect(describePatternMatches(pattern, files)).toBe(expected);
   });
 });
 
