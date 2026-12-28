@@ -18,6 +18,7 @@ import {
   migrateFileLocks,
 } from "./config/settings";
 import { collectMatchedRules } from "./lib/rules";
+import { ChangeNoticeGate } from "./lib/change-notice-gate";
 import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } from "./ui/context-menu";
 import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, decorateNotebookNavigator } from "./ui/notebook-navigator";
 import { normalizePath } from "./config/settings";
@@ -34,6 +35,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
   settings: CurrentViewSettings;
   openedFiles: string[];
   private activeNotice: Notice | undefined;
+  private changeNoticeGate = new ChangeNoticeGate();
   private recentlyCreated = new Set<string>();
 
   async onload() {
@@ -206,6 +208,10 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     );
 
     this.registerEvent(
+      this.app.workspace.on("file-open", (file) => this.changeNoticeGate.visit(file?.path ?? null))
+    );
+
+    this.registerEvent(
       this.app.metadataCache.on(
         "changed",
         debounce((file: TFile) => {
@@ -218,6 +224,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
           const fileCache = this.app.metadataCache.getFileCache(file);
           const newFrontmatterValue =
             fileCache?.frontmatter?.[this.settings.customFrontmatterKey] ?? null;
+          this.changeNoticeGate.observe(file.path, newFrontmatterValue);
 
           const { mode: resolvedMode } = resolveViewModeDecision({
             matchedRuleModes: collectMatchedRules(this.app, this.settings, file),
@@ -237,7 +244,8 @@ export default class CurrentViewSettingsPlugin extends Plugin {
 
           if (this.settings.frontmatterChangeReload === "auto") {
             void readViewModeFromFrontmatterAndToggle(leaf);
-          } else if (!this.activeNotice) {
+          } else if (this.changeNoticeGate.tryNotify()) {
+            this.activeNotice?.hide();
             const modeLabel =
               resolvedMode === "reading"
                 ? "Reading"
@@ -249,14 +257,12 @@ export default class CurrentViewSettingsPlugin extends Plugin {
               text: `Current View: view mode changed to ${modeLabel}. `,
             });
             const btn = frag.createEl("button", { text: "Apply now" });
-            this.activeNotice = new Notice(frag, 8000);
-            const clearNotice = () => { this.activeNotice = undefined; };
+            const notice = new Notice(frag, 8000);
+            this.activeNotice = notice;
             btn.addEventListener("click", () => {
-              this.activeNotice?.hide();
-              clearNotice();
+              notice.hide();
               void readViewModeFromFrontmatterAndToggle(leaf);
             });
-            window.setTimeout(clearNotice, 8000);
           }
         }, 500)
       )
