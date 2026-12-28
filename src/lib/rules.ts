@@ -1,4 +1,4 @@
-import { normalizeFrontmatterMode } from "./view-mode";
+import { parseRuleMode, resolveViewModeDecision, type ViewMode } from "./view-mode";
 import type { CurrentViewSettings } from "../config/settings";
 import { normalizePath, isPathWithin } from "../config/settings";
 import { TFile, App } from "obsidian";
@@ -32,94 +32,120 @@ export const isValidFilePattern = (pattern: string): boolean =>
 export const matchesFilePattern = (pattern: string, file: TFile): boolean => {
   if (normalizePath(pattern) === normalizePath(file.path)) return true;
   if (isMarkdownPath(pattern)) return false;
+  // View modes only exist for notes, so patterns do not apply to other file types.
+  if (file.extension !== "md") return false;
   return parseRegex(pattern)?.test(file.basename) ?? false;
 };
 
 export type ViewLockMode = "reading" | "source" | "live";
 
+export type RuleKind = "folder" | "tag" | "pattern" | "file";
+
+export interface MatchedRule {
+  kind: RuleKind;
+  /** Folder path, tag, regex or file path the rule was defined with. */
+  label: string;
+  /** Mode as stored in the settings, e.g. "current view: reading" or "default". */
+  mode: string;
+}
+
+export interface ViewModeExplanation {
+  mode: ViewMode | null;
+  /** The rule or frontmatter value that decided the mode. */
+  winner: MatchedRule | FrontmatterMatch | null;
+  /** Everything that applies to the note, highest priority first. */
+  matches: Array<MatchedRule | FrontmatterMatch>;
+}
+
+export interface FrontmatterMatch {
+  kind: "frontmatter";
+  label: string;
+  mode: string;
+}
+
+const collectFolderRules = (settings: CurrentViewSettings, path: string): MatchedRule[] =>
+  settings.folderRules
+    .filter((rule) => rule.path !== "" && rule.mode && isPathWithin(path, rule.path))
+    .sort((a, b) => a.path.length - b.path.length)
+    .map(({ path: label, mode }) => ({ kind: "folder", label, mode }));
+
+/** Collects all rules matching a file, lowest priority first. */
 export const collectMatchedRules = (
   app: App,
   settings: CurrentViewSettings,
   file: TFile | null
-): string[] => {
-  const matchedRuleModes: string[] = [];
+): MatchedRule[] => {
+  if (!file) return [];
+  const matches = collectFolderRules(settings, file.path);
 
-  // Folder rules (deepest wins because later entries override earlier ones)
-  const matchedFolders = settings.folderRules
-    .filter((folderMode) => folderMode.path !== "" && folderMode.mode)
-    .filter((folderMode) =>
-      file ? isPathWithin(normalizePath(file.path), normalizePath(folderMode.path)) : false
-    )
-    .sort((a, b) => a.path.length - b.path.length);
-
-  for (const { mode } of matchedFolders) {
-    matchedRuleModes.push(mode);
-  }
-
-  // Tag rules
   const fileTags = getFileTags(app, file);
   for (const { tag, mode } of settings.tagRules) {
     if (!tag || !mode) continue;
     const normalizedTag = tag.replace(/^#/, "").toLowerCase().trim();
     if (fileTags.includes(normalizedTag)) {
-      matchedRuleModes.push(mode);
+      matches.push({ kind: "tag", label: `#${normalizedTag}`, mode });
     }
   }
 
-  // File patterns (exact path or basename regex)
   for (const { pattern, mode } of settings.filePatterns) {
-    if (!pattern || !mode) continue;
-    if (!file) continue;
-    if (!matchesFilePattern(pattern, file)) continue;
-    matchedRuleModes.push(mode);
+    if (!pattern || !mode || !matchesFilePattern(pattern, file)) continue;
+    const isExactPath = normalizePath(pattern) === normalizePath(file.path);
+    matches.push({ kind: isExactPath ? "file" : "pattern", label: pattern, mode });
   }
 
-  return matchedRuleModes;
+  return matches;
 };
 
-export const resolveFrontmatterMode = (
+const findWinner = (matches: MatchedRule[], customFrontmatterKey: string): MatchedRule | null =>
+  matches.filter(({ mode }) => parseRuleMode(mode, customFrontmatterKey) !== null).pop() ?? null;
+
+/** Resolves the view mode for a file together with the reason for it. */
+export const explainViewMode = (
   app: App,
-  file: TFile | null,
-  customKey: string
-): string | null => {
-  const cache = file ? app.metadataCache.getFileCache(file) : null;
-  const fmValue = cache?.frontmatter?.[customKey];
-  const normalized = normalizeFrontmatterMode(fmValue);
-  return normalized ? `${customKey}: ${normalized}` : null;
+  settings: CurrentViewSettings,
+  file: TFile | null
+): ViewModeExplanation => {
+  const key = settings.customFrontmatterKey;
+  const rules = collectMatchedRules(app, settings, file);
+  const frontmatterValue: unknown = file
+    ? app.metadataCache.getFileCache(file)?.frontmatter?.[key]
+    : null;
+
+  const { mode, source } = resolveViewModeDecision({
+    matchedRuleModes: rules.map((rule) => rule.mode),
+    frontmatterValue,
+    customFrontmatterKey: key,
+  });
+
+  const matches: ViewModeExplanation["matches"] = [...rules].reverse();
+  if (source === "frontmatter") {
+    const winner: FrontmatterMatch = { kind: "frontmatter", label: key, mode: `${key}: ${mode}` };
+    return { mode, winner, matches: [winner, ...matches] };
+  }
+  return { mode, winner: source === "rule" ? findWinner(rules, key) : null, matches };
 };
 
+/** Returns the effective lock of a file or folder in the format used by the settings. */
 export const resolveLockModeForPath = (
   app: App,
   settings: CurrentViewSettings,
   path: string
 ): string | null => {
-  const normalizedPath = normalizePath(path);
   const file = app.vault.getAbstractFileByPath(path);
-
   if (file instanceof TFile) {
-    const fmMode = resolveFrontmatterMode(app, file, settings.customFrontmatterKey);
-    if (fmMode) return fmMode;
+    return explainViewMode(app, settings, file).winner?.mode ?? null;
   }
 
-  const fileRule = settings.filePatterns.find(
-    (r) => normalizePath(r.pattern) === normalizedPath && r.mode
-  );
-  if (fileRule) return fileRule.mode;
-
-  if (file instanceof TFile) {
-    const fileTags = getFileTags(app, file);
-    for (const { tag, mode } of settings.tagRules) {
-      if (!tag || !mode) continue;
-      const normalizedTag = tag.replace(/^#/, "").toLowerCase().trim();
-      if (fileTags.includes(normalizedTag)) return mode;
-    }
-  }
-
-  const folderRule = settings.folderRules
-    .filter((r) => r.path && r.mode && isPathWithin(normalizedPath, r.path))
-    .sort((a, b) => a.path.length - b.path.length)
-    .pop();
-  if (folderRule) return folderRule.mode;
-
-  return null;
+  const { mode } = resolveViewModeDecision({
+    matchedRuleModes: collectFolderRules(settings, path).map((rule) => rule.mode),
+    frontmatterValue: null,
+    customFrontmatterKey: settings.customFrontmatterKey,
+  });
+  return mode ? `${settings.customFrontmatterKey}: ${mode}` : null;
 };
+
+/** Whether the file itself is locked, as opposed to matching a broader rule. */
+export const hasFileLock = (settings: CurrentViewSettings, path: string): boolean =>
+  settings.filePatterns.some(
+    ({ pattern, mode }) => pattern && mode && normalizePath(pattern) === normalizePath(path)
+  );

@@ -90,7 +90,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     expect(result).toEqual([`${key}: reading`]);
   });
 
@@ -101,7 +101,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     expect(result).toEqual([]);
   });
 
@@ -112,7 +112,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "#sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     expect(result).toEqual([`${key}: reading`]);
   });
 
@@ -123,7 +123,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "", mode: `${key}: reading` }, { tag: "sent", mode: "" }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     expect(result).toEqual([]);
   });
 
@@ -135,7 +135,7 @@ describe("collectMatchedRules – tag rules", () => {
       filePatterns: [{ pattern: "note.md", mode: `${key}: source` }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     // file pattern is pushed last → last wins in resolveViewModeDecision
     expect(result).toEqual([`${key}: reading`, `${key}: source`]);
   });
@@ -148,7 +148,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     // folder rule first, tag rule second → tag rule wins
     expect(result).toEqual([`${key}: live`, `${key}: reading`]);
   });
