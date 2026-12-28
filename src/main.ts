@@ -7,7 +7,6 @@ import {
   TFolder,
   debounce,
   ViewState,
-  Menu,
   Notice,
   EventRef,
 } from "obsidian";
@@ -29,16 +28,12 @@ type MarkdownViewState = {
   source: boolean;
 };
 
-// Fallback delay (ms) before applying view mode if Templater never fires its done event.
-// Covers the case where the file is newly created but no folder template is configured.
 const TEMPLATER_FALLBACK_TIMEOUT_MS = 3000;
 
 export default class CurrentViewSettingsPlugin extends Plugin {
   settings: CurrentViewSettings;
   openedFiles: string[];
   private activeNotice: Notice | undefined;
-  // Tracks files created in the current session so we can defer view mode changes
-  // until Templater has finished applying folder templates (see #58).
   private recentlyCreated = new Set<string>();
 
   async onload() {
@@ -56,8 +51,6 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       this.app.vault.on("create", (file) => {
         if (file instanceof TFile && file.extension === "md") {
           this.recentlyCreated.add(file.path);
-          // Self-cleaning fallback: remove the entry if nothing consumed it within
-          // a generous window (e.g. Templater is not installed / no template applies).
           window.setTimeout(
             () => this.recentlyCreated.delete(file.path),
             TEMPLATER_FALLBACK_TIMEOUT_MS + 1000
@@ -66,11 +59,9 @@ export default class CurrentViewSettingsPlugin extends Plugin {
       })
     );
 
-    // Returns the Templater plugin instance if installed and enabled, null otherwise.
-    // Follows the same pattern used for Notebook Navigator (src/ui/notebook-navigator.ts).
     const getTemplaterPlugin = () =>
-      // @ts-ignore – accessing Obsidian's internal plugin registry
-      (this.app.plugins?.plugins?.["templater-obsidian"] ?? null);
+      // @ts-ignore - Obsidian does not type the internal community plugin registry.
+      this.app.plugins?.plugins?.["templater-obsidian"] ?? null;
 
     const readViewModeFromFrontmatterAndToggle = async (leaf: WorkspaceLeaf) => {
       let view = leaf.view instanceof MarkdownView ? leaf.view : null;
@@ -91,29 +82,26 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         return;
       }
 
-      // Templater compatibility (#58): when a newly created file is opened and
-      // Templater is active, defer the view mode switch until Templater signals
-      // that all templates have been executed. This prevents Current View from
-      // locking the note into Reading mode before Templater can write its template.
-      //
-      // If Templater never fires the event (e.g. no folder template is configured
-      // for this file), the fallback timeout ensures we still apply the view mode.
       if (view.file && this.recentlyCreated.has(view.file.path)) {
         this.recentlyCreated.delete(view.file.path);
         if (getTemplaterPlugin()) {
-          let ref: EventRef;
-          const applyAfterTemplater = () => {
-            this.app.workspace.offref(ref);
+          let ref: EventRef | undefined;
+          let timeout: number | undefined;
+          let didApply = false;
+
+          const applyDeferredViewMode = () => {
+            if (didApply) return;
+            didApply = true;
+            if (ref) this.app.workspace.offref(ref);
+            if (timeout) window.clearTimeout(timeout);
             void readViewModeFromFrontmatterAndToggle(leaf);
           };
+
           ref = this.app.workspace.on(
-            "templater:all-templates-executed" as any,
-            applyAfterTemplater
+            "templater:all-templates-executed",
+            applyDeferredViewMode
           );
-          window.setTimeout(() => {
-            this.app.workspace.offref(ref);
-            void readViewModeFromFrontmatterAndToggle(leaf);
-          }, TEMPLATER_FALLBACK_TIMEOUT_MS);
+          timeout = window.setTimeout(applyDeferredViewMode, TEMPLATER_FALLBACK_TIMEOUT_MS);
           return;
         }
       }
@@ -228,10 +216,9 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         debounce((file: TFile) => {
           if (this.settings.frontmatterChangeReload === "off") return;
 
-          const leaf = this.app.workspace.activeLeaf;
-          if (!leaf) return;
-          const view = leaf.view instanceof MarkdownView ? leaf.view : null;
+          const view = this.app.workspace.getActiveViewOfType(MarkdownView);
           if (!view || view.file?.path !== file.path) return;
+          const leaf = view.leaf;
 
           const fileCache = this.app.metadataCache.getFileCache(file);
           const newFrontmatterValue =
@@ -267,7 +254,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
                 : resolvedMode === "live"
                 ? "Live Preview"
                 : "Source";
-            const frag = document.createDocumentFragment();
+            const frag = activeDocument.createDocumentFragment();
             frag.createEl("span", {
               text: `Current View: view mode changed to ${modeLabel}. `,
             });
@@ -286,14 +273,14 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     );
 
     this.registerEvent(
-      this.app.workspace.on("file-menu" as any, (menu: Menu, file: TFile | TFolder) => {
+      this.app.workspace.on("file-menu", (menu, file) => {
         const target: LockTarget = file instanceof TFolder ? "folder" : "file";
         addLockMenuItems(menu, file.path, target, this);
       })
     );
 
     this.registerEvent(
-      this.app.workspace.on("folder-menu" as any, (menu: Menu, folder: TFolder) => {
+      this.app.workspace.on("folder-menu", (menu, folder) => {
         addLockMenuItems(menu, folder.path, "folder", this);
       })
     );

@@ -1,12 +1,25 @@
-## [1.6.1-beta.2](https://github.com/LucEast/obsidian-current-view/compare/1.6.1-beta.1...1.6.1-beta.2) (2026-06-17)
+## [1.6.4](https://github.com/LucEast/obsidian-current-view/compare/1.6.3...1.6.4) (2026-10-14)
 
 
 ### Bug Fixes
 
-* defer view mode switch for Templater folder templates ([#58](https://github.com/LucEast/obsidian-current-view/issues/58)) ([bc2cafd](https://github.com/LucEast/obsidian-current-view/commit/bc2cafd87a07e1fc362415505f4e9a15f5c41380))
-* defer view mode switch for Templater folder templates ([#58](https://github.com/LucEast/obsidian-current-view/issues/58)) ([be7c0d6](https://github.com/LucEast/obsidian-current-view/commit/be7c0d62eedce9cb64932cab33d57ff21000cd88))
+* **deps:** update dependencies to resolve security vulnerabilities ([88e1548](https://github.com/LucEast/obsidian-current-view/commit/88e154808479602206e9f78242c70ca8ae9fe4ba))
 
-## [1.6.1-beta.1](https://github.com/LucEast/obsidian-current-view/compare/1.6.0...1.6.1-beta.1) (2026-06-16)
+## [1.6.3](https://github.com/LucEast/obsidian-current-view/compare/1.6.2...1.6.3) (2026-07-19)
+
+
+### Bug Fixes
+
+* defer view mode switch for Templater folder templates ([#58](https://github.com/LucEast/obsidian-current-view/issues/58)) ([df06ceb](https://github.com/LucEast/obsidian-current-view/commit/df06ceb9dae6914e238c6dc183ca8d0a0af17816))
+
+## [1.6.2](https://github.com/LucEast/obsidian-current-view/compare/1.6.1...1.6.2) (2026-06-17)
+
+
+### Bug Fixes
+
+* address Obsidian store scan warnings ([6e8b736](https://github.com/LucEast/obsidian-current-view/commit/6e8b7361a9b4a7fd66d65354cfad3ff67c843da1))
+
+## [1.6.1](https://github.com/LucEast/obsidian-current-view/compare/1.6.0...1.6.1) (2026-06-17)
 
 
 ### Bug Fixes
@@ -96,6 +109,7 @@
 ### Features
 
 * add manifest-beta.json for BRAT compatibility ([9355290](https://github.com/LucEast/obsidian-current-view/commit/9355290))
+
 # [1.3.0-beta.2](https://github.com/LucEast/obsidian-current-view/compare/1.3.0-beta.1...1.3.0-beta.2) (2026-02-01)
 
 

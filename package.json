@@ -1,12 +1,14 @@
 {
 	"name": "current-view",
-	"version": "1.6.1-beta.2",
+	"version": "1.6.4",
 	"private": true,
 	"description": "Automatically set the view mode (Reading, Live Preview, Source) for notes in Obsidian using folder rules, file patterns, or frontmatter.",
 	"main": "main.js",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"lint": "eslint src",
+		"check:versions": "node scripts/check-versions.mjs",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"coverage": "vitest run --coverage",
@@ -16,19 +18,24 @@
 	"author": "Lucas Ostmann",
 	"license": "MIT",
 	"devDependencies": {
-		"@types/node": "^24.0.0",
-		"@typescript-eslint/eslint-plugin": "8.60.0",
-		"@typescript-eslint/parser": "8.60.0",
-		"@vitest/coverage-v8": "^1.6.0",
-		"builtin-modules": "5.2.0",
-		"conventional-changelog-conventionalcommits": "^9.1.0",
-		"esbuild": "0.28.0",
+		"@types/node": "^26.0.0",
+		"@typescript-eslint/eslint-plugin": "8.77.0",
+		"@typescript-eslint/parser": "8.77.0",
+		"@vitest/coverage-v8": "^5.0.4",
+		"conventional-changelog-conventionalcommits": "^10.0.0",
+		"esbuild": "0.28.2",
+		"eslint-plugin-obsidianmd": "^0.4.2",
 		"obsidian": "latest",
 		"tslib": "2.8.1",
 		"typescript": "5.9.3",
-		"vitest": "^1.6.0"
+		"vitest": "^5.0.4"
 	},
 	"dependencies": {
 		"semantic-release-plugin-update-version-in-files": "^2.0.0"
+	},
+	"overrides": {
+		"eslint-plugin-obsidianmd": {
+			"moment": "^2.31.0"
+		}
 	}
 }
