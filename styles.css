@@ -49,3 +49,8 @@
 input.current-view-invalid {
   border-color: var(--text-error);
 }
+
+/* Status bar item while no note is active */
+.current-view-hidden {
+  display: none;
+}

@@ -95,12 +95,24 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Show lock notifications")
-      .setDesc("Display a notice when locking or unlocking files/folders via context menu.")
+      .setDesc("Display a notice when locking or unlocking files/folders via context menu or command.")
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.showLockNotifications)
           .onChange(async (value) => {
             this.plugin.settings.showLockNotifications = value;
+            await this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(containerEl)
+      .setName("Show view mode in status bar")
+      .setDesc("Display the view mode of the active note and the rule behind it. Click it to see all matching rules. Not available on mobile.")
+      .addToggle((toggle) => {
+        toggle
+          .setValue(this.plugin.settings.showStatusBar)
+          .onChange(async (value) => {
+            this.plugin.settings.showStatusBar = value;
             await this.plugin.saveSettings();
           });
       });

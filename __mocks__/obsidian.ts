@@ -6,6 +6,8 @@ export class Plugin {
     this.app = app;
   }
   addSettingTab() {}
+  addCommand() {}
+  addStatusBarItem() {}
   registerEvent() {}
   async loadData(): Promise<unknown> {
     return null;
@@ -24,6 +26,52 @@ export class Notice {
   }
   hide() {
     this.hidden = true;
+  }
+}
+
+export const Platform = { isMobile: false };
+
+class MenuItem {
+  title = "";
+  checked = false;
+  disabled = false;
+  callback: () => unknown = () => undefined;
+  setTitle(title: string) {
+    this.title = title;
+    return this;
+  }
+  setIcon() {
+    return this;
+  }
+  setChecked(checked: boolean) {
+    this.checked = checked;
+    return this;
+  }
+  setDisabled(disabled: boolean) {
+    this.disabled = disabled;
+    return this;
+  }
+  onClick(callback: () => unknown) {
+    this.callback = callback;
+    return this;
+  }
+}
+
+export class Menu {
+  static last: Menu | null = null;
+  items: MenuItem[] = [];
+  addItem(configure: (item: MenuItem) => unknown) {
+    const item = new MenuItem();
+    configure(item);
+    this.items.push(item);
+    return this;
+  }
+  addSeparator() {
+    return this;
+  }
+  showAtMouseEvent() {
+    Menu.last = this;
+    return this;
   }
 }
 

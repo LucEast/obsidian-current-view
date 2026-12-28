@@ -1,6 +1,7 @@
 import {
   getFileTags,
   collectMatchedRules,
+  explainViewMode,
   isValidFilePattern,
   matchesFilePattern,
   resolveLockModeForPath,
@@ -90,7 +91,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     expect(result).toEqual([`${key}: reading`]);
   });
 
@@ -101,7 +102,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     expect(result).toEqual([]);
   });
 
@@ -112,7 +113,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "#sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     expect(result).toEqual([`${key}: reading`]);
   });
 
@@ -123,7 +124,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "", mode: `${key}: reading` }, { tag: "sent", mode: "" }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     expect(result).toEqual([]);
   });
 
@@ -135,7 +136,7 @@ describe("collectMatchedRules – tag rules", () => {
       filePatterns: [{ pattern: "note.md", mode: `${key}: source` }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     // file pattern is pushed last → last wins in resolveViewModeDecision
     expect(result).toEqual([`${key}: reading`, `${key}: source`]);
   });
@@ -148,7 +149,7 @@ describe("collectMatchedRules – tag rules", () => {
       tagRules: [{ tag: "sent", mode: `${key}: reading` }],
     });
 
-    const result = collectMatchedRules(app, settings, file);
+    const result = collectMatchedRules(app, settings, file).map((rule) => rule.mode);
     // folder rule first, tag rule second → tag rule wins
     expect(result).toEqual([`${key}: live`, `${key}: reading`]);
   });
@@ -180,6 +181,55 @@ describe("isValidFilePattern", () => {
   });
 });
 
+describe("explainViewMode", () => {
+  const file = new TFile("docs/drafts/note.md");
+  const settings = makeSettings({
+    folderRules: [
+      { path: "docs/drafts", mode: `${key}: live` },
+      { path: "docs", mode: `${key}: reading` },
+    ],
+    tagRules: [
+      { tag: "a", mode: `${key}: reading` },
+      { tag: "#B", mode: `${key}: source` },
+    ],
+    filePatterns: [
+      { pattern: "^note$", mode: `${key}: live` },
+      { pattern: "docs/drafts/note.md", mode: `${key}: reading` },
+    ],
+  });
+  const explain = (overrides: Partial<CurrentViewSettings>, frontmatter = {}) =>
+    explainViewMode(makeApp(frontmatter), { ...settings, ...overrides }, file);
+
+  test("lists all matches, highest priority first", () => {
+    const { mode, winner, matches } = explain({}, { [key]: "source", tags: ["a", "b"] });
+    expect(mode).toBe("source");
+    expect(winner).toBe(matches[0]);
+    expect(matches.map(({ kind, label }) => `${kind} ${label}`)).toEqual([
+      "frontmatter current view",
+      "file docs/drafts/note.md",
+      "pattern ^note$",
+      "tag #b",
+      "tag #a",
+      "folder docs/drafts",
+      "folder docs",
+    ]);
+  });
+
+  test("names the winner for each rule type", () => {
+    const tags = { tags: ["a", "b"] };
+    expect(explain({}, tags).winner).toMatchObject({ kind: "file" });
+    const noFile = { filePatterns: settings.filePatterns.slice(0, 1) };
+    expect(explain(noFile, tags).winner).toMatchObject({ kind: "pattern", label: "^note$" });
+    expect(explain({ filePatterns: [] }, tags).winner).toMatchObject({ kind: "tag", label: "#b" });
+    expect(explain({ filePatterns: [] }).winner).toMatchObject({ label: "docs/drafts" });
+  });
+
+  test("a default rule leaves no winner", () => {
+    const filePatterns = [{ pattern: "^note$", mode: "default" }];
+    expect(explain({ filePatterns })).toMatchObject({ mode: null, winner: null });
+  });
+});
+
 describe("resolveLockModeForPath", () => {
   test("frontmatter overrides file, tag, and folder rules for files", () => {
     const file = new TFile("templates/index.md");
@@ -192,5 +242,36 @@ describe("resolveLockModeForPath", () => {
     });
 
     expect(resolveLockModeForPath(app, settings, file.path)).toBe(`${key}: reading`);
+  });
+
+  test.each([
+    ["regex patterns", { filePatterns: [{ pattern: "^note", mode: `${key}: source` }] }],
+    [
+      "the last matching tag",
+      {
+        tagRules: [
+          { tag: "a", mode: `${key}: reading` },
+          { tag: "b", mode: `${key}: source` },
+        ],
+      },
+    ],
+  ])("agrees with the applied mode for %s", (_name, overrides) => {
+    const file = new TFile("note.md");
+    const app = makeApp(["a", "b"]);
+    app.vault.getAbstractFileByPath = () => file;
+    expect(resolveLockModeForPath(app, makeSettings(overrides), file.path)).toBe(`${key}: source`);
+  });
+
+  test("uses the deepest rule for folders", () => {
+    const settings = makeSettings({
+      folderRules: [
+        { path: "docs/drafts", mode: `${key}: live` },
+        { path: "docs", mode: `${key}: reading` },
+      ],
+    });
+    const app = new App();
+    expect(resolveLockModeForPath(app, settings, "docs/drafts/old")).toBe(`${key}: live`);
+    expect(resolveLockModeForPath(app, settings, "docs")).toBe(`${key}: reading`);
+    expect(resolveLockModeForPath(app, settings, "other")).toBeNull();
   });
 });
