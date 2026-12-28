@@ -1,3 +1,10 @@
+# [1.7.0-beta.3](https://github.com/LucEast/obsidian-current-view/compare/1.7.0-beta.2...1.7.0-beta.3) (2026-12-28)
+
+
+### Features
+
+* show how many notes a file pattern matches in the settings ([092e426](https://github.com/LucEast/obsidian-current-view/commit/092e4263021728e281367d778289c72633c9d95a))
+
 # [1.7.0-beta.2](https://github.com/LucEast/obsidian-current-view/compare/1.7.0-beta.1...1.7.0-beta.2) (2026-12-28)
 
 
