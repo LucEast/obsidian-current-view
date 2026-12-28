@@ -36,7 +36,7 @@ Automatically applies the right view mode when opening notes based on your rules
 ### 🎯 Flexible Rule System
 Configure view modes based on:
 - **📁 Folder paths** – All notes in `Templates/` open in Source mode
-- **🔍 File patterns** – Match files using RegEx (e.g., all daily notes)
+- **🔍 File patterns** – Match files using RegEx (e.g., all daily notes), with a live count of matching notes
 - **🏷️ Tag rules** – Match notes by Obsidian tags (e.g., all notes tagged `sent` open in Reading mode)
 - **📋 Frontmatter** – Per-note control with custom metadata field
 
@@ -62,7 +62,13 @@ Available in the command palette while a note is open. You can assign hotkeys to
 | **Explain current view mode** | Shows which rule sets the current mode |
 
 ### ❓ Why This Mode?
-Enable **Show view mode in status bar** to see the mode of the active note and the rule behind it, for example `Reading · Folder: Docs`. Click it to see all matching rules, lock the note, or re-apply the rules. On mobile, use the **Explain current view mode** command instead.
+Enable **Show view mode in status bar** in the settings to see the mode of the active note and the rule behind it:
+
+- `Reading · Folder: Docs` – a folder rule sets the mode
+- `Live Preview · Rule: Reading` – you switched manually, the rule says Reading
+- `Live Preview · Default` – no rule applies
+
+Click it to see all matching rules, lock the note, or re-apply the rules. On mobile, use the **Explain current view mode** command instead.
 
 ### 🏷️ Visual Lock Indicators
 See at a glance which files and folders are locked with inline icon badges:
@@ -192,7 +198,21 @@ Any note with `tags: [sent]` in its frontmatter will automatically open in Readi
 
 - **Folder Rules**: Apply view mode to all notes in a folder (context menu locks write here)
 - **Tag Rules**: Apply view mode to notes that have a specific tag
-- **File Patterns**: RegEx patterns, matched against the file name without `.md`, or exact file paths ending in `.md` (context menu file locks write here). Patterns containing a `/`, such as `^Notes/draft`, are also matched against the full path. The settings show how many notes each pattern matches
+- **File Patterns**: RegEx patterns or exact file paths (context menu file locks write here)
+
+#### Writing File Patterns
+
+| Pattern | Matches |
+|---------|---------|
+| `^2024-` | Notes whose name starts with `2024-`, in any folder |
+| ` - All$` | Notes whose name ends with ` - All` |
+| `^Notes/draft` | Notes in `Notes/` whose name starts with `draft` |
+| `Notes/todo.md` | Exactly this note |
+
+- Patterns are case-sensitive and matched against the file name **without** `.md`.
+- Patterns containing a `/` are also matched against the full path.
+- Exact paths end in `.md` and are not case-sensitive.
+- While you type, the settings show how many notes a pattern matches, for example `matches 12 files`. Invalid patterns are marked and ignored.
 
 ---
 
