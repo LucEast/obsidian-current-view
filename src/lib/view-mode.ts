@@ -2,10 +2,10 @@ export type ViewMode = "reading" | "source" | "live";
 
 export type ModeSource = "rule" | "frontmatter";
 
-const VALID_MODES: ViewMode[] = ["reading", "source", "live"];
+export const VIEW_MODES: ViewMode[] = ["reading", "live", "source"];
 
 const isValidMode = (value: string | null | undefined): value is ViewMode => {
-  return !!value && (VALID_MODES as string[]).includes(value);
+  return !!value && (VIEW_MODES as string[]).includes(value);
 };
 
 export const normalizeFrontmatterMode = (value: unknown): ViewMode | null => {
@@ -60,4 +60,18 @@ export const resolveViewModeDecision = ({
   }
 
   return { mode: null, source: null };
+};
+
+export type LeafViewState = { mode?: unknown; source?: unknown };
+
+export const MODE_LABELS: Record<ViewMode, string> = {
+  reading: "Reading",
+  live: "Live Preview",
+  source: "Source",
+};
+
+/** Maps Obsidian's view state (`mode` and `source`) to a view mode. */
+export const getLeafViewMode = (state: LeafViewState | undefined): ViewMode => {
+  if (state?.mode === "preview") return "reading";
+  return state?.source === true ? "source" : "live";
 };

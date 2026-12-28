@@ -10,14 +10,17 @@ import {
   Notice,
   EventRef,
 } from "obsidian";
-import { resolveViewModeDecision } from "./lib/view-mode";
+import { getLeafViewMode, MODE_LABELS, type ViewMode } from "./lib/view-mode";
 import {
   CurrentViewSettings,
   DEFAULT_SETTINGS,
   migrateFolderRules,
   migrateFileLocks,
 } from "./config/settings";
-import { collectMatchedRules } from "./lib/rules";
+import { explainViewMode } from "./lib/rules";
+import { getDefaultViewMode } from "./lib/default-view-mode";
+import { registerCommands } from "./commands";
+import { ViewModeStatusBar } from "./ui/status-bar";
 import { ChangeNoticeGate } from "./lib/change-notice-gate";
 import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } from "./ui/context-menu";
 import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, decorateNotebookNavigator } from "./ui/notebook-navigator";
@@ -37,6 +40,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
   private activeNotice: Notice | undefined;
   private changeNoticeGate = new ChangeNoticeGate();
   private recentlyCreated = new Set<string>();
+  private statusBar = new ViewModeStatusBar(this);
 
   async onload() {
     await this.loadSettings();
@@ -44,6 +48,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     await migrateFileLocks(this.settings, () => this.saveSettings());
 
     this.addSettingTab(new CurrentViewSettingsTab(this.app, this));
+    registerCommands(this);
 
     this.openedFiles = resetOpenedNotes(this.app);
 
@@ -108,94 +113,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         }
       }
 
-      const matchedRuleModes = collectMatchedRules(this.app, this.settings, view.file);
-
-      const rawState = leaf.getViewState();
-      const typedState = rawState as ViewState & { state: MarkdownViewState };
-      if (!typedState.state) {
-        typedState.state = {
-          mode: view.getMode() === "preview" ? "preview" : "source",
-          source: view.getMode() !== "preview",
-        };
-      }
-
-      const fileCache = view.file ? this.app.metadataCache.getFileCache(view.file) : null;
-      const rawFrontmatterValue = fileCache?.frontmatter?.[this.settings.customFrontmatterKey] ?? null;
-
-      const { mode: resolvedMode, source } = resolveViewModeDecision({
-        matchedRuleModes,
-        frontmatterValue: rawFrontmatterValue,
-        customFrontmatterKey: this.settings.customFrontmatterKey,
-      });
-
-      if (resolvedMode) {
-        await applyViewMode(typedState, resolvedMode, view, leaf);
-        if (source === "frontmatter" && true == this.settings.ignoreAlreadyOpen) {
-          this.openedFiles = resetOpenedNotes(this.app);
-        }
-        return;
-      }
-
-      // @ts-ignore
-      const defaultViewMode = this.app.vault.getConfig("defaultViewMode")
-        ? // @ts-ignore
-          this.app.vault.getConfig("defaultViewMode")
-        : "source";
-      // @ts-ignore
-      const defaultEditingModeIsLivePreview =
-        // @ts-ignore
-        this.app.vault.getConfig("livePreview") === undefined
-          ? true
-          : // @ts-ignore
-            this.app.vault.getConfig("livePreview");
-
-      if (!this.settings.ignoreForceViewAll) {
-        const beforeMode = typedState.state.mode;
-        const beforeSource = typedState.state.source;
-
-        const desiredMode = view.getMode() !== defaultViewMode ? defaultViewMode : beforeMode;
-        const desiredSource = !defaultEditingModeIsLivePreview;
-
-        const shouldUpdate =
-          desiredMode !== beforeMode || (desiredMode === "source" && desiredSource !== beforeSource);
-
-        if (shouldUpdate) {
-          typedState.state.mode = desiredMode;
-          if (desiredMode === "source") {
-            typedState.state.source = desiredSource;
-          }
-          await leaf.setViewState(typedState);
-        }
-
-        this.openedFiles = resetOpenedNotes(this.app);
-      }
-    };
-
-    const applyViewMode = async (
-      viewState: ViewState & { state: MarkdownViewState },
-      value: string,
-      _view: MarkdownView,
-      leaf: WorkspaceLeaf
-    ) => {
-      const beforeMode = viewState.state.mode;
-      const beforeSource = viewState.state.source;
-
-      const desiredMode: MarkdownViewState["mode"] = value === "reading" ? "preview" : "source";
-      const desiredSource = value === "source";
-
-      const shouldUpdate =
-        desiredMode !== beforeMode || (desiredMode === "source" && desiredSource !== beforeSource);
-
-      if (!shouldUpdate) {
-        return;
-      }
-
-      viewState.state.mode = desiredMode;
-      if (desiredMode === "source") {
-        viewState.state.source = desiredSource;
-      }
-
-      await leaf.setViewState(viewState);
+      await this.applyRules(leaf, view);
     };
 
     this.registerEvent(
@@ -226,32 +144,14 @@ export default class CurrentViewSettingsPlugin extends Plugin {
             fileCache?.frontmatter?.[this.settings.customFrontmatterKey] ?? null;
           this.changeNoticeGate.observe(file.path, newFrontmatterValue);
 
-          const { mode: resolvedMode } = resolveViewModeDecision({
-            matchedRuleModes: collectMatchedRules(this.app, this.settings, file),
-            frontmatterValue: newFrontmatterValue,
-            customFrontmatterKey: this.settings.customFrontmatterKey,
-          });
-
-          if (!resolvedMode) return;
-
-          const rawState = leaf.getViewState() as ViewState & { state: MarkdownViewState };
-          const desiredLeafMode = resolvedMode === "reading" ? "preview" : "source";
-          const desiredSource = resolvedMode === "source";
-          const alreadyCorrect =
-            rawState.state?.mode === desiredLeafMode &&
-            (desiredLeafMode === "preview" || rawState.state?.source === desiredSource);
-          if (alreadyCorrect) return;
+          const { mode: resolvedMode } = explainViewMode(this.app, this.settings, file);
+          if (!resolvedMode || getLeafViewMode(leaf.getViewState().state) === resolvedMode) return;
 
           if (this.settings.frontmatterChangeReload === "auto") {
             void readViewModeFromFrontmatterAndToggle(leaf);
           } else if (this.changeNoticeGate.tryNotify()) {
             this.activeNotice?.hide();
-            const modeLabel =
-              resolvedMode === "reading"
-                ? "Reading"
-                : resolvedMode === "live"
-                ? "Live Preview"
-                : "Source";
+            const modeLabel = MODE_LABELS[resolvedMode];
             const frag = activeDocument.createDocumentFragment();
             frag.createEl("span", {
               text: `Current View: view mode changed to ${modeLabel}. `,
@@ -280,6 +180,14 @@ export default class CurrentViewSettingsPlugin extends Plugin {
         addLockMenuItems(menu, folder.path, "folder", this);
       })
     );
+
+    // Obsidian fires layout-change whenever the view mode of a note changes.
+    const updateStatusBar = () => this.statusBar.update();
+    this.registerEvent(this.app.workspace.on("layout-change", updateStatusBar));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", updateStatusBar));
+    this.registerEvent(this.app.workspace.on("file-open", updateStatusBar));
+    this.registerEvent(this.app.metadataCache.on("changed", updateStatusBar));
+    updateStatusBar();
 
     const refreshDecorations = () => {
       decorateFileExplorer(this);
@@ -317,12 +225,31 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     initNotebookNavigatorIntegration(this);
   }
 
+  /** Applies the matching rule, or Obsidian's default view mode, to the note in a leaf. */
+  async applyRules(leaf: WorkspaceLeaf, view: MarkdownView) {
+    const { mode, winner } = explainViewMode(this.app, this.settings, view.file);
+
+    if (mode) {
+      await setLeafViewMode(leaf, view, mode);
+      if (winner?.kind === "frontmatter" && this.settings.ignoreAlreadyOpen) {
+        this.openedFiles = resetOpenedNotes(this.app);
+      }
+      return;
+    }
+
+    if (!this.settings.ignoreForceViewAll) {
+      await setLeafViewMode(leaf, view, getDefaultViewMode(this.app));
+      this.openedFiles = resetOpenedNotes(this.app);
+    }
+  }
+
   async loadSettings() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
   }
 
   async saveSettings() {
     await this.saveData(this.settings);
+    this.statusBar.update();
   }
 
   onunload() {
@@ -355,6 +282,17 @@ function resetOpenedNotes(app: App): string[] {
   });
   return openedFiles;
 }
+
+const setLeafViewMode = async (leaf: WorkspaceLeaf, view: MarkdownView, mode: ViewMode) => {
+  const viewState = leaf.getViewState() as ViewState & { state?: MarkdownViewState };
+  const isPreview = view.getMode() === "preview";
+  viewState.state ??= { mode: isPreview ? "preview" : "source", source: !isPreview };
+  if (getLeafViewMode(viewState.state) === mode) return;
+
+  viewState.state.mode = mode === "reading" ? "preview" : "source";
+  if (mode !== "reading") viewState.state.source = mode === "source";
+  await leaf.setViewState(viewState);
+};
 
 const resetViewsToDefault = (plugin: CurrentViewSettingsPlugin) => {
   const leaves = plugin.app.workspace.getLeavesOfType("markdown");

@@ -15,6 +15,7 @@ export interface CurrentViewSettings {
   tagRules: TagRule[];
   showExplorerIcons: boolean;
   showLockNotifications: boolean;
+  showStatusBar: boolean;
   iconReading: string;
   iconLive: string;
   iconSource: string;
@@ -32,6 +33,7 @@ export const DEFAULT_SETTINGS: CurrentViewSettings = {
   tagRules: [{ tag: "", mode: "" }],
   showExplorerIcons: true,
   showLockNotifications: true,
+  showStatusBar: false,
   iconReading: "book-open",
   iconLive: "pen-tool",
   iconSource: "code",

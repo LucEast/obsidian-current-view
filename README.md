@@ -36,7 +36,7 @@ Automatically applies the right view mode when opening notes based on your rules
 ### 🎯 Flexible Rule System
 Configure view modes based on:
 - **📁 Folder paths** – All notes in `Templates/` open in Source mode
-- **🔍 File patterns** – Match files using RegEx (e.g., all daily notes)
+- **🔍 File patterns** – Match files using RegEx (e.g., all daily notes), with a live count of matching notes
 - **🏷️ Tag rules** – Match notes by Obsidian tags (e.g., all notes tagged `sent` open in Reading mode)
 - **📋 Frontmatter** – Per-note control with custom metadata field
 
@@ -50,6 +50,25 @@ Right-click any file or folder in the File Explorer or [Notebook Navigator](http
 <p align="center">
   <img src="assets/context-menu-lock.gif" alt="Lock view mode from context menu" width="600" />
 </p>
+
+### ⌨️ Commands
+Available in the command palette while a note is open. You can assign hotkeys to them in Obsidian's settings.
+
+| Command | What it does |
+|---------|--------------|
+| **Lock current note to Reading / Live Preview / Source** | Locks the note and switches its mode right away |
+| **Remove lock from current note** | Removes the lock and applies the remaining rules |
+| **Re-apply view mode rules** | Restores the mode set by your rules after switching manually |
+| **Explain current view mode** | Shows which rule sets the current mode |
+
+### ❓ Why This Mode?
+Enable **Show view mode in status bar** in the settings to see the mode of the active note and the rule behind it:
+
+- `Reading · Folder: Docs` – a folder rule sets the mode
+- `Live Preview · Rule: Reading` – you switched manually, the rule says Reading
+- `Live Preview · Default` – no rule applies
+
+Click it to see all matching rules, lock the note, or re-apply the rules. On mobile, use the **Explain current view mode** command instead.
 
 ### 🏷️ Visual Lock Indicators
 See at a glance which files and folders are locked with inline icon badges:
@@ -172,13 +191,28 @@ Any note with `tags: [sent]` in its frontmatter will automatically open in Readi
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Show explorer icons** | Display lock icons next to files/folders in File Explorer and Notebook Navigator | `true` |
-| **Show lock notifications** | Show notice when locking/unlocking via context menu | `true` |
+| **Show lock notifications** | Show notice when locking/unlocking via context menu or command | `true` |
+| **Show view mode in status bar** | Show the mode of the active note and the rule behind it (desktop only) | `false` |
 
 ### Rules Configuration
 
 - **Folder Rules**: Apply view mode to all notes in a folder (context menu locks write here)
 - **Tag Rules**: Apply view mode to notes that have a specific tag
-- **File Patterns**: RegEx patterns, matched against the file name without `.md`, or exact file paths ending in `.md` (context menu file locks write here)
+- **File Patterns**: RegEx patterns or exact file paths (context menu file locks write here)
+
+#### Writing File Patterns
+
+| Pattern | Matches |
+|---------|---------|
+| `^2024-` | Notes whose name starts with `2024-`, in any folder |
+| ` - All$` | Notes whose name ends with ` - All` |
+| `^Notes/draft` | Notes in `Notes/` whose name starts with `draft` |
+| `Notes/todo.md` | Exactly this note |
+
+- Patterns are case-sensitive and matched against the file name **without** `.md`.
+- Patterns containing a `/` are also matched against the full path.
+- Exact paths end in `.md` and are not case-sensitive.
+- While you type, the settings show how many notes a pattern matches, for example `matches 12 files`. Invalid patterns are marked and ignored.
 
 ---
 

@@ -1,7 +1,7 @@
 import { App, PluginSettingTab, Setting, setIcon } from "obsidian";
 import type CurrentViewSettingsPlugin from "../main";
 import { VIEW_MODE_ICON_DEFAULTS } from "../lib/icons";
-import { isValidFilePattern } from "../lib/rules";
+import { describePatternMatches, isValidFilePattern } from "../lib/rules";
 import { decorateFileExplorer } from "./context-menu";
 import { decorateNotebookNavigator } from "./notebook-navigator";
 
@@ -95,12 +95,24 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Show lock notifications")
-      .setDesc("Display a notice when locking or unlocking files/folders via context menu.")
+      .setDesc("Display a notice when locking or unlocking files/folders via context menu or command.")
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.showLockNotifications)
           .onChange(async (value) => {
             this.plugin.settings.showLockNotifications = value;
+            await this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(containerEl)
+      .setName("Show view mode in status bar")
+      .setDesc("Display the view mode of the active note and the rule behind it. Click it to see all matching rules. Not available on mobile.")
+      .addToggle((toggle) => {
+        toggle
+          .setValue(this.plugin.settings.showStatusBar)
+          .onChange(async (value) => {
+            this.plugin.settings.showStatusBar = value;
             await this.plugin.saveSettings();
           });
       });
@@ -281,7 +293,7 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName("File pattern rules").setHeading();
     
     new Setting(containerEl)
-      .setDesc("Match files using regex patterns or exact paths. Use the context menu (right-click) on files to quickly lock them. Examples: \" - All$\" (files ending with \" - all\"), \"^2024-\" (files starting with \"2024-\"). Note: File patterns override folder rules for matching files.");
+      .setDesc("Match files using regex patterns or exact paths. Use the context menu (right-click) on files to quickly lock them. Examples: \" - All$\" (files ending with \" - all\"), \"^2024-\" (files starting with \"2024-\"), \"^Notes/draft\" (files in \"Notes\" starting with \"draft\"). Patterns are matched against the file name without \".md\". Patterns containing \"/\" are also matched against the full path. Note: File patterns override folder rules for matching files.");
 
     new Setting(containerEl)
       .setName("Add file pattern")
@@ -306,19 +318,23 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
       div.addClass("force-view-mode-div");
       div.addClass("force-view-mode-folder");
 
+      const matchCountEl = createSpan({ cls: "current-view-match-count" });
+      matchCountEl.setAttribute("aria-live", "polite");
+
       const s = new Setting(this.containerEl)
         .addSearch((cb) => {
-          const showValidity = (pattern: string) => {
+          const showPreview = (pattern: string) => {
             const valid = isValidFilePattern(pattern);
             cb.inputEl.toggleClass("current-view-invalid", !valid);
             cb.inputEl.setAttribute("aria-invalid", String(!valid));
             cb.inputEl.title = valid ? "" : "Invalid regular expression. This rule is ignored.";
+            matchCountEl.setText(describePatternMatches(pattern, this.app.vault.getMarkdownFiles()));
           };
-          showValidity(file.pattern);
+          showPreview(file.pattern);
           cb.setPlaceholder(`Example: " - All$" or "1900-01")`)
             .setValue(file.pattern)
             .onChange(async (value) => {
-              showValidity(value);
+              showPreview(value);
               if (
                 value &&
                 this.plugin.settings.filePatterns.some((e) => e.pattern == value)
@@ -349,6 +365,7 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
             });
         });
 
+      s.controlEl.prepend(matchCountEl);
       s.infoEl.remove();
       div.appendChild(containerEl.lastChild as Node);
     });
