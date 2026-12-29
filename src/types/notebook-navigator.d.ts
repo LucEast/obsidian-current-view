@@ -1,6 +1,6 @@
 /*
  * Notebook Navigator - Plugin for Obsidian
- * Copyright (c) 2025 Johan Sanneblad
+ * Copyright (c) 2025-2026 Johan Sanneblad
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,7 +18,7 @@
 
 /**
  * Notebook Navigator Plugin API Type Definitions
- * Version: 1.2.0
+ * Version: 2.0.0
  *
  * Download this file to your Obsidian plugin project to get TypeScript support
  * for the Notebook Navigator API.
@@ -31,7 +31,7 @@
  * if (nn) {
  *   const folder = app.vault.getFolderByPath('Projects');
  *   if (folder) {
- *     await nn.metadata.setFolderMeta(folder, { icon: 'lucide:folder-star' });
+ *     await nn.metadata.setFolderMeta(folder, { icon: 'folder-star' });
  *   }
  * }
  * ```
@@ -42,22 +42,33 @@ import { EventRef, MenuItem, TFile, TFolder } from 'obsidian';
 // Core types
 
 /**
- * Icon provider identifiers supported by the public API
+ * Short icon provider prefixes used by Notebook Navigator frontmatter values.
  */
-export type IconProviderId =
-    | 'lucide'
-    | 'bootstrap-icons'
-    | 'fontawesome-solid'
-    | 'material-icons'
-    | 'phosphor'
-    | 'rpg-awesome'
-    | 'simple-icons';
+export type IconProviderPrefix = 'bi' | 'fas' | 'mi' | 'ph' | 'ra' | 'si';
 
 /**
- * Icon string format for type-safe icon specifications
- * Must be provider-prefixed (e.g., 'phosphor:folder') or an emoji literal
+ * Typed short-provider icon input format used in frontmatter.
+ * Bare Lucide slugs and bare emoji are accepted as plain strings.
  */
-export type IconString = `${IconProviderId}:${string}` | `emoji:${string}`;
+export type IconString = `${IconProviderPrefix}-${string}`;
+
+/**
+ * Icon input type accepted by public API setters.
+ * Setters parse the same icon value format Notebook Navigator writes to frontmatter.
+ */
+export type IconInput = string;
+
+/**
+ * Icon value returned by public API getters and events.
+ * Supported icons use the same value format as frontmatter: Lucide slug,
+ * short provider-prefixed slug, or bare emoji.
+ */
+export type IconValue = string;
+
+/**
+ * Aggregate tag collection ids used by the navigator for virtual tag rows.
+ */
+export type TagCollectionId = '__tagged__' | '__untagged__';
 
 /**
  * Metadata associated with a folder
@@ -67,8 +78,8 @@ export interface FolderMetadata {
     color?: string;
     /** CSS background color value */
     backgroundColor?: string;
-    /** Icon identifier in format 'lucide:<name>' or 'emoji:<unicode>' */
-    icon?: IconString;
+    /** Normalized icon identifier stored by the plugin */
+    icon?: IconValue;
 }
 
 /**
@@ -79,15 +90,94 @@ export interface TagMetadata {
     color?: string;
     /** CSS background color value */
     backgroundColor?: string;
-    /** Icon identifier in format 'lucide:<name>' or 'emoji:<unicode>' */
-    icon?: IconString;
+    /** Normalized icon identifier stored by the plugin */
+    icon?: IconValue;
 }
 
 /**
- * Currently selected navigation item (folder or tag)
- * Discriminated union ensures only one can be selected at a time
+ * Metadata associated with a property node
  */
-export type NavItem = { folder: TFolder; tag: null } | { folder: null; tag: string } | { folder: null; tag: null };
+export interface PropertyMetadata {
+    /** CSS color value (hex, rgb, hsl, named colors) */
+    color?: string;
+    /** CSS background color value */
+    backgroundColor?: string;
+    /** Normalized icon identifier stored by the plugin */
+    icon?: IconValue;
+}
+
+/**
+ * Metadata update payload for folders
+ */
+export interface FolderMetadataUpdate {
+    /** CSS color value. Use null to clear the stored value. */
+    color?: string | null;
+    /** CSS background color value. Use null to clear the stored value. */
+    backgroundColor?: string | null;
+    /** Canonical icon input. Use null to clear the stored value. */
+    icon?: IconInput | null;
+}
+
+/**
+ * Metadata update payload for tags
+ */
+export interface TagMetadataUpdate {
+    /** CSS color value. Use null to clear the stored value. */
+    color?: string | null;
+    /** CSS background color value. Use null to clear the stored value. */
+    backgroundColor?: string | null;
+    /** Canonical icon input. Use null to clear the stored value. */
+    icon?: IconInput | null;
+}
+
+/**
+ * Metadata update payload for property nodes
+ */
+export interface PropertyMetadataUpdate {
+    /** CSS color value. Use null to clear the stored value. */
+    color?: string | null;
+    /** CSS background color value. Use null to clear the stored value. */
+    backgroundColor?: string | null;
+    /** Canonical icon input. Use null to clear the stored value. */
+    icon?: IconInput | null;
+}
+
+/**
+ * Currently selected navigation item (folder, tag, property, or none).
+ *
+ * `property` uses the property tree node id (`properties-root` for the section root,
+ * or `key:<normalizedKey>` / `key:<normalizedKey>=<normalizedValuePath>` for key/value nodes).
+ */
+export type NavItemType = 'folder' | 'tag' | 'property' | 'none';
+
+export type NavItem =
+    | { type: 'folder'; folder: TFolder; tag: null; property: null }
+    | { type: 'tag'; folder: null; tag: string; property: null }
+    | { type: 'property'; folder: null; tag: null; property: string }
+    | { type: 'none'; folder: null; tag: null; property: null };
+
+export type PropertyNodeParts =
+    | {
+          /** Root node returned for `propertyNodes.rootId` */
+          kind: 'root';
+          key: null;
+          valuePath: null;
+      }
+    | {
+          /** Key node without a value path */
+          kind: 'key';
+          /** Normalized property key */
+          key: string;
+          valuePath: null;
+      }
+    | {
+          /** Key/value node */
+          kind: 'value';
+          /** Normalized property key */
+          key: string;
+          /** Normalized value path */
+          valuePath: string;
+      };
 
 /**
  * Current file selection state in the navigator
@@ -127,6 +217,20 @@ export interface FolderMenuExtensionContext {
     folder: TFolder;
 }
 
+export interface TagMenuExtensionContext {
+    /** Add a menu item (must be called synchronously during menu construction) */
+    addItem(cb: (item: MenuItem) => void): void;
+    /** Canonical tag path, or a tag collection id for aggregate tag rows */
+    tag: string;
+}
+
+export interface PropertyMenuExtensionContext {
+    /** Add a menu item (must be called synchronously during menu construction) */
+    addItem(cb: (item: MenuItem) => void): void;
+    /** Property node id for the menu target */
+    nodeId: string;
+}
+
 /** Dispose function returned by menu registration methods */
 export type MenuExtensionDispose = () => void;
 
@@ -134,25 +238,16 @@ export type MenuExtensionDispose = () => void;
  * Context where a note can be pinned
  * - 'folder': Pin appears when viewing folders
  * - 'tag': Pin appears when viewing tags
- * - 'all': Pin appears in both folder and tag views
+ * - 'property': Pin appears when viewing properties
+ * - 'all': Pin appears in folder, tag, and property views
  */
-export type PinContext = 'folder' | 'tag' | 'all';
-
-/**
- * Pinned file with context information
- */
-export interface PinnedFile {
-    /** The pinned file */
-    file: TFile;
-    /** Which context the file is pinned in */
-    context: { folder: boolean; tag: boolean };
-}
+export type PinContext = 'folder' | 'tag' | 'property' | 'all';
 
 /**
  * Type alias for the Map structure returned by the API for pinned notes
  * Maps file paths to their pinning context states
  */
-export type Pinned = Map<string, { folder: boolean; tag: boolean }>;
+export type Pinned = Map<string, Readonly<{ folder: boolean; tag: boolean; property: boolean }>>;
 
 /**
  * All available event types that can be subscribed to
@@ -166,7 +261,7 @@ export interface NotebookNavigatorEvents {
     /** Fired when the storage system is ready for queries */
     'storage-ready': void;
 
-    /** Fired when the navigation selection changes (folder, tag, or nothing) */
+    /** Fired when the navigation selection changes (folder, tag, property, or nothing) */
     'nav-item-changed': {
         item: NavItem;
     };
@@ -185,68 +280,110 @@ export interface NotebookNavigatorEvents {
     /** Fired when folder metadata changes */
     'folder-changed': {
         folder: TFolder;
-        metadata: FolderMetadata;
+        metadata: FolderMetadata | null;
     };
 
     /** Fired when tag metadata changes */
     'tag-changed': {
         tag: string;
-        metadata: TagMetadata;
+        metadata: TagMetadata | null;
+    };
+
+    /** Fired when property metadata changes */
+    'property-changed': {
+        nodeId: string;
+        metadata: PropertyMetadata | null;
     };
 }
 
 /**
  * Main Notebook Navigator API interface
- * @version 1.2.0
+ * @version 2.0.0
  */
 export interface NotebookNavigatorAPI {
     /** Get the API version string */
     getVersion(): string;
 
-    /** Check if storage system is ready for metadata operations */
+    /** Check if the initial storage bootstrap has completed */
     isStorageReady(): boolean;
+    /** Resolve when the initial storage bootstrap completes */
+    whenReady(): Promise<void>;
 
-    /** Metadata operations for folders, tags, and pinned files */
+    /** Metadata operations for folders, tags, property nodes, and pinned files */
     metadata: {
         // Folder metadata
         /** Get all metadata for a folder */
         getFolderMeta(folder: TFolder): FolderMetadata | null;
-        /** Set folder metadata (color and/or icon). Pass null to clear a property */
-        setFolderMeta(folder: TFolder, meta: Partial<FolderMetadata>): Promise<void>;
+        /** Set folder metadata (color, background color and/or icon). Pass null to clear a property */
+        setFolderMeta(folder: TFolder, meta: FolderMetadataUpdate): Promise<void>;
 
         // Tag metadata
         /** Get all metadata for a tag */
         getTagMeta(tag: string): TagMetadata | null;
-        /** Set tag metadata (color and/or icon). Pass null to clear a property */
-        setTagMeta(tag: string, meta: Partial<TagMetadata>): Promise<void>;
+        /** Set tag metadata (color, background color and/or icon). Pass null to clear a property */
+        setTagMeta(tag: string, meta: TagMetadataUpdate): Promise<void>;
+
+        // Property metadata
+        /** Get all metadata for a property node */
+        getPropertyMeta(nodeId: string): PropertyMetadata | null;
+        /** Set property metadata (color, background color and/or icon). Pass null to clear a property */
+        setPropertyMeta(nodeId: string, meta: PropertyMetadataUpdate): Promise<void>;
 
         // Pinned files
         /** Get all pinned files with their context information as a Map */
         getPinned(): Readonly<Pinned>;
-        /** Check if a file is pinned (no context = any, 'all' = both) */
+        /** Check if a file is pinned (no context = any, 'all' = all contexts) */
         isPinned(file: TFile, context?: PinContext): boolean;
-        /** Pin a file (defaults to 'all' - both contexts) */
+        /** Pin a file (defaults to 'all' - all contexts) */
         pin(file: TFile, context?: PinContext): Promise<void>;
-        /** Unpin a file (defaults to 'all' - both contexts) */
+        /** Unpin a file (defaults to 'all' - all contexts) */
         unpin(file: TFile, context?: PinContext): Promise<void>;
     };
 
     /** Navigation operations */
     navigation: {
-        /** Reveal and select a file in the navigator */
-        reveal(file: TFile): Promise<void>;
+        /** Reveal and select a file in the navigator. Returns false when the file cannot be revealed, including hidden files while hidden items are off. */
+        reveal(file: TFile | string): Promise<boolean>;
         /** Select a folder in the navigator navigation pane */
-        navigateToFolder(folder: TFolder): Promise<void>;
+        navigateToFolder(folder: TFolder | string): Promise<boolean>;
         /** Select a tag in the navigator navigation pane (e.g. '#work' or 'work'). Requires tag data to be available (`storage-ready`). */
-        navigateToTag(tag: string): Promise<void>;
+        navigateToTag(tag: string): Promise<boolean>;
+        /** Select a property node in the navigator navigation pane (e.g. 'key:status' or 'key:status=done'). */
+        navigateToProperty(nodeId: string): Promise<boolean>;
     };
 
     /** Query current selection state */
     selection: {
-        /** Get the currently selected folder or tag in navigation pane */
+        /** Get the currently selected folder, tag, property, or none in navigation pane */
         getNavItem(): NavItem;
         /** Get current file selection state */
         getCurrent(): SelectionState;
+    };
+
+    /** Helpers for aggregate tag rows used by tag menus and navigation */
+    tagCollections: {
+        /** Aggregate row id for notes with at least one tag */
+        readonly taggedId: TagCollectionId;
+        /** Aggregate row id for notes without tags */
+        readonly untaggedId: TagCollectionId;
+        /** Check whether a tag target is an aggregate row id */
+        isCollection(tag: string | null | undefined): tag is TagCollectionId;
+        /** Current localized label for an aggregate row id */
+        getLabel(tag: TagCollectionId): string;
+    };
+
+    /** Helpers for building and parsing public property node ids */
+    propertyNodes: {
+        /** Property root node id used by navigation APIs */
+        readonly rootId: 'properties-root';
+        /** Build a canonical key node id */
+        buildKey(key: string): string | null;
+        /** Build a canonical key/value node id */
+        buildValue(key: string, valuePath: string): string | null;
+        /** Parse a property node id into normalized parts */
+        parse(nodeId: string): PropertyNodeParts | null;
+        /** Normalize a property node id to canonical form */
+        normalize(nodeId: string): string | null;
     };
 
     /** Menu extensions for Notebook Navigator context menus (callbacks run synchronously during menu construction) */
@@ -255,6 +392,10 @@ export interface NotebookNavigatorAPI {
         registerFileMenu(callback: (context: FileMenuExtensionContext) => void): MenuExtensionDispose;
         /** Register items for the folder context menu */
         registerFolderMenu(callback: (context: FolderMenuExtensionContext) => void): MenuExtensionDispose;
+        /** Register items for the tag context menu */
+        registerTagMenu(callback: (context: TagMenuExtensionContext) => void): MenuExtensionDispose;
+        /** Register items for the property context menu */
+        registerPropertyMenu(callback: (context: PropertyMenuExtensionContext) => void): MenuExtensionDispose;
     };
 
     // Event subscription
@@ -265,19 +406,3 @@ export interface NotebookNavigatorAPI {
     /** Unsubscribe from an event */
     off(ref: EventRef): void;
 }
-
-/**
- * API Changelog
- *
- * Version 1.2.0 (2025-12-22)
- * - Added navigation.navigateToFolder(folder)
- * - Added navigation.navigateToTag(tag)
- * - Added menus.registerFileMenu(callback)
- * - Added menus.registerFolderMenu(callback)
- *
- * Version 1.0.1 (2025-09-16)
- * - Added backgroundColor property to FolderMetadata and TagMetadata interfaces
- *
- * Version 1.0.0 (2025-09-15)
- * - Initial public API release
- */

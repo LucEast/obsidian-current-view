@@ -23,7 +23,7 @@ import { registerCommands } from "./commands";
 import { ViewModeStatusBar } from "./ui/status-bar";
 import { ChangeNoticeGate } from "./lib/change-notice-gate";
 import { addLockMenuItems, decorateFileExplorer, clearDecorations, LockTarget } from "./ui/context-menu";
-import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, decorateNotebookNavigator } from "./ui/notebook-navigator";
+import { initNotebookNavigatorIntegration, destroyNotebookNavigatorIntegration, refreshNotebookNavigator } from "./ui/notebook-navigator";
 import { normalizePath } from "./config/settings";
 import { CurrentViewSettingsTab } from "./ui/settings-tab";
 
@@ -187,11 +187,13 @@ export default class CurrentViewSettingsPlugin extends Plugin {
     this.registerEvent(this.app.workspace.on("active-leaf-change", updateStatusBar));
     this.registerEvent(this.app.workspace.on("file-open", updateStatusBar));
     this.registerEvent(this.app.metadataCache.on("changed", updateStatusBar));
+    // Frontmatter and tags can lock a note, too.
+    this.registerEvent(this.app.metadataCache.on("changed", refreshNotebookNavigator));
     updateStatusBar();
 
     const refreshDecorations = () => {
       decorateFileExplorer(this);
-      decorateNotebookNavigator(this);
+      refreshNotebookNavigator();
     };
     this.registerEvent(this.app.workspace.on("layout-change", refreshDecorations));
     this.registerEvent(
@@ -250,6 +252,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
   async saveSettings() {
     await this.saveData(this.settings);
     this.statusBar.update();
+    refreshNotebookNavigator();
   }
 
   onunload() {

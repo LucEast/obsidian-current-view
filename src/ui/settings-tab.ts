@@ -3,7 +3,6 @@ import type CurrentViewSettingsPlugin from "../main";
 import { VIEW_MODE_ICON_DEFAULTS } from "../lib/icons";
 import { describePatternMatches, isValidFilePattern } from "../lib/rules";
 import { decorateFileExplorer } from "./context-menu";
-import { decorateNotebookNavigator } from "./notebook-navigator";
 
 export class CurrentViewSettingsTab extends PluginSettingTab {
   plugin: CurrentViewSettingsPlugin;
@@ -390,7 +389,6 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
           setIcon(previewEl, icon);
           await this.plugin.saveSettings();
           decorateFileExplorer(this.plugin);
-          decorateNotebookNavigator(this.plugin);
         });
     });
 

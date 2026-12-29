@@ -6,7 +6,6 @@ import { describeReason } from "./lib/describe";
 import { explainViewMode } from "./lib/rules";
 import { getLeafViewMode, MODE_LABELS, type ViewMode } from "./lib/view-mode";
 import { removeLock, setLock } from "./ui/context-menu";
-import { decorateNotebookNavigator } from "./ui/notebook-navigator";
 
 export interface ActiveNote {
   view: MarkdownView;
@@ -36,7 +35,6 @@ export const lockNote = async (
   mode: ViewMode
 ) => {
   await setLock(plugin, "file", note.file.path, mode);
-  decorateNotebookNavigator(plugin);
   await reapplyRules(plugin, note);
 
   const { mode: effectiveMode } = explainViewMode(plugin.app, plugin.settings, note.file);
@@ -49,7 +47,6 @@ export const lockNote = async (
 
 export const unlockNote = async (plugin: CurrentViewSettingsPlugin, note: ActiveNote) => {
   await removeLock(plugin, "file", note.file.path);
-  decorateNotebookNavigator(plugin);
   await reapplyRules(plugin, note);
 };
 
