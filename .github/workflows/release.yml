@@ -52,6 +52,12 @@ jobs:
         if: github.event_name == 'push'
         needs: security
         runs-on: ubuntu-latest
+        permissions:
+            contents: write
+            # Needed to sign the release files.
+            id-token: write
+            attestations: write
+            artifact-metadata: write
 
         steps:
             - name: Checkout code
@@ -70,6 +76,14 @@ jobs:
 
             - name: Build plugin
               run: npm run build
+
+            # Lets users verify that the files were built from this repository.
+            - name: Attest release files
+              uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+              with:
+                  subject-path: |
+                      main.js
+                      styles.css
 
             - name: Run Semantic Release
               uses: cycjimmy/semantic-release-action@v8.1.4
