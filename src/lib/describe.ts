@@ -28,8 +28,8 @@ export const describeMatch = ({ kind, label }: Match): string => {
 };
 
 /** Names a rule and the mode it sets, e.g. "Folder: Docs → Reading". */
-export const describeMatchWithMode = (match: Match, customFrontmatterKey: string): string => {
-  const mode = parseRuleMode(match.mode, customFrontmatterKey);
+export const describeMatchWithMode = (match: Match): string => {
+  const mode = parseRuleMode(match.mode);
   return `${describeMatch(match)} → ${mode ? MODE_LABELS[mode] : "Default"}`;
 };
 

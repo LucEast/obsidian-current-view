@@ -17,7 +17,7 @@ export const addLockMenuItems = (
   plugin: CurrentViewSettingsPlugin
 ) => {
   const existing = resolveLockModeForPath(plugin.app, plugin.settings, path);
-  VIEW_LOCKS.filter((mode) => !existing || !existing.includes(mode)).forEach((mode) => {
+  VIEW_LOCKS.filter((mode) => mode !== existing).forEach((mode) => {
     menu.addItem((item) => {
       item
         .setTitle(`Lock ${mode.charAt(0).toUpperCase() + mode.slice(1)}`)

@@ -1,4 +1,9 @@
-import { parseRuleMode, resolveViewModeDecision, type ViewMode } from "./view-mode";
+import {
+  getFrontmatterValue,
+  parseRuleMode,
+  resolveViewModeDecision,
+  type ViewMode,
+} from "./view-mode";
 import type { CurrentViewSettings } from "../config/settings";
 import { normalizePath, isPathWithin } from "../config/settings";
 import { TFile, App } from "obsidian";
@@ -117,8 +122,8 @@ export const collectMatchedRules = (
   return matches;
 };
 
-const findWinner = (matches: MatchedRule[], customFrontmatterKey: string): MatchedRule | null =>
-  matches.filter(({ mode }) => parseRuleMode(mode, customFrontmatterKey) !== null).pop() ?? null;
+const findWinner = (matches: MatchedRule[]): MatchedRule | null =>
+  matches.filter(({ mode }) => parseRuleMode(mode) !== null).pop() ?? null;
 
 /** Resolves the view mode for a file together with the reason for it. */
 export const explainViewMode = (
@@ -128,14 +133,13 @@ export const explainViewMode = (
 ): ViewModeExplanation => {
   const key = settings.customFrontmatterKey;
   const rules = collectMatchedRules(app, settings, file);
-  const frontmatterValue: unknown = file
-    ? app.metadataCache.getFileCache(file)?.frontmatter?.[key]
+  const frontmatterValue = file
+    ? getFrontmatterValue(app.metadataCache.getFileCache(file)?.frontmatter, key)
     : null;
 
   const { mode, source } = resolveViewModeDecision({
     matchedRuleModes: rules.map((rule) => rule.mode),
     frontmatterValue,
-    customFrontmatterKey: key,
   });
 
   const matches: ViewModeExplanation["matches"] = [...rules].reverse();
@@ -143,26 +147,24 @@ export const explainViewMode = (
     const winner: FrontmatterMatch = { kind: "frontmatter", label: key, mode: `${key}: ${mode}` };
     return { mode, winner, matches: [winner, ...matches] };
   }
-  return { mode, winner: source === "rule" ? findWinner(rules, key) : null, matches };
+  return { mode, winner: source === "rule" ? findWinner(rules) : null, matches };
 };
 
-/** Returns the effective lock of a file or folder in the format used by the settings. */
+/** Returns the effective lock of a file or folder. */
 export const resolveLockModeForPath = (
   app: App,
   settings: CurrentViewSettings,
   path: string
-): string | null => {
+): ViewMode | null => {
   const file = app.vault.getAbstractFileByPath(path);
   if (file instanceof TFile) {
-    return explainViewMode(app, settings, file).winner?.mode ?? null;
+    return explainViewMode(app, settings, file).mode;
   }
 
-  const { mode } = resolveViewModeDecision({
+  return resolveViewModeDecision({
     matchedRuleModes: collectFolderRules(settings, path).map((rule) => rule.mode),
     frontmatterValue: null,
-    customFrontmatterKey: settings.customFrontmatterKey,
-  });
-  return mode ? `${settings.customFrontmatterKey}: ${mode}` : null;
+  }).mode;
 };
 
 /** Whether the file itself is locked, as opposed to matching a broader rule. */

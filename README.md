@@ -131,7 +131,7 @@ current view: reading     # Options: reading, source, live
 ---
 ```
 
-You can customize the frontmatter key in plugin settings (e.g., change it to `view-mode` or `display`).
+You can customize the frontmatter key in plugin settings (e.g., change it to `view-mode` or `display`). The key is not case-sensitive. Changing it does not affect your folder, tag and file rules, but notes that still use the old key are not updated.
 
 ### Common Use Cases
 

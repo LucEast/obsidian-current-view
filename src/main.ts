@@ -10,7 +10,7 @@ import {
   Notice,
   EventRef,
 } from "obsidian";
-import { getLeafViewMode, MODE_LABELS, type ViewMode } from "./lib/view-mode";
+import { getFrontmatterValue, getLeafViewMode, MODE_LABELS, type ViewMode } from "./lib/view-mode";
 import {
   CurrentViewSettings,
   DEFAULT_SETTINGS,
@@ -141,7 +141,7 @@ export default class CurrentViewSettingsPlugin extends Plugin {
 
           const fileCache = this.app.metadataCache.getFileCache(file);
           const newFrontmatterValue =
-            fileCache?.frontmatter?.[this.settings.customFrontmatterKey] ?? null;
+            getFrontmatterValue(fileCache?.frontmatter, this.settings.customFrontmatterKey) ?? null;
           this.changeNoticeGate.observe(file.path, newFrontmatterValue);
 
           const { mode: resolvedMode } = explainViewMode(this.app, this.settings, file);
