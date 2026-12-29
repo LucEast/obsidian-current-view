@@ -172,12 +172,14 @@ Any note with `tags: [sent]` in its frontmatter will automatically open in Readi
   <img src="assets/settings-panel.png" alt="Plugin settings panel" width="600" />
 </p>
 
+All settings can be found through the search in Obsidian's settings.
+
 ### Core Settings
 
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Frontmatter key** | Which frontmatter field to read for view mode | `current view` |
-| **Debounce timeout** | Delay (ms) before applying view mode to prevent rapid switching | `0` |
+| **Debounce timeout** | Delay (ms) before applying view mode to prevent rapid switching | `300` |
 
 ### Behavior Options
 
@@ -212,7 +214,8 @@ Any note with `tags: [sent]` in its frontmatter will automatically open in Readi
 - Patterns are case-sensitive and matched against the file name **without** `.md`.
 - Patterns containing a `/` are also matched against the full path.
 - Exact paths end in `.md` and are not case-sensitive.
-- While you type, the settings show how many notes a pattern matches, for example `matches 12 files`. Invalid patterns are marked and ignored.
+- While you type, the settings show how many notes a pattern matches, for example `matches 12 files`. Invalid patterns show an error and are ignored.
+- If several patterns match a note, the lowest one in the list wins. Drag the rules to change their order. The same applies to tag rules.
 
 ---
 
@@ -268,7 +271,7 @@ If you want to leave the beta channel and go back to the normal Community Plugin
 
 ### Requirements
 
-- Obsidian v1.0.0 or higher
+- Obsidian v1.13.0 or higher. On older versions, Obsidian installs the last compatible release of this plugin.
 
 ---
 

@@ -1,8 +1,58 @@
-import { App, PluginSettingTab, Setting, setIcon } from "obsidian";
+import {
+  App,
+  PluginSettingTab,
+  setIcon,
+  type SearchComponent,
+  type Setting,
+  type SettingDefinition,
+  type SettingDefinitionItem,
+  type SettingDefinitionList,
+} from "obsidian";
 import type CurrentViewSettingsPlugin from "../main";
+import {
+  DEFAULT_SETTINGS,
+  normalizePath,
+  type CurrentViewSettings,
+  type PathRule,
+  type PatternRule,
+  type TagRule,
+} from "../config/settings";
 import { VIEW_MODE_ICON_DEFAULTS } from "../lib/icons";
 import { describePatternMatches, isValidFilePattern } from "../lib/rules";
+import { MODE_LABELS, parseRuleMode, VIEW_MODES } from "../lib/view-mode";
 import { decorateFileExplorer } from "./context-menu";
+import { FolderSuggest } from "./folder-suggest";
+
+type RuleListKey = "folderRules" | "tagRules" | "filePatterns";
+type Rule = PathRule | TagRule | PatternRule;
+
+interface RuleField {
+  /** Label for screen readers. */
+  label: string;
+  placeholder: string;
+  value: string;
+  isDuplicate: (value: string) => boolean;
+  save: (value: string) => void;
+  /** Called with the initial and every changed value. Returns an error message, if any. */
+  check?: (value: string) => string | null;
+}
+
+interface RuleListOptions<T extends Rule> {
+  key: RuleListKey;
+  heading: string;
+  /** Singular name, e.g. "folder rule". */
+  name: string;
+  emptyState: string;
+  rules: T[];
+  create: () => T;
+  /** Path, tag or pattern of a rule. Makes the rule searchable. */
+  getValue: (rule: T) => string;
+  render: (setting: Setting, rule: T) => void;
+  /** Only useful for rules whose order matters. */
+  sortable?: boolean;
+}
+
+const normalizeTag = (tag: string) => tag.trim().replace(/^#/, "").toLowerCase();
 
 export class CurrentViewSettingsTab extends PluginSettingTab {
   plugin: CurrentViewSettingsPlugin;
@@ -12,398 +62,325 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
     this.plugin = plugin;
   }
 
-  display(): void {
-    let { containerEl } = this;
-    containerEl.empty();
-
-    // Introduction
-    containerEl.createDiv({ 
-      text: "Control view modes (Reading, Live Preview, Source) for your notes using frontmatter or rules.",
-      cls: "setting-item-description"
-    });
-
-    new Setting(containerEl)
-      .setName("Frontmatter key")
-      .setDesc("Custom frontmatter field to define view mode per note.")
-      .addText((text) => {
-        text
-          .setPlaceholder("Current view")
-          .setValue(this.plugin.settings.customFrontmatterKey)
-          .onChange(async (value) => {
-            this.plugin.settings.customFrontmatterKey = value || "current view";
-            await this.plugin.saveSettings();
-          });
-        // Refresh dropdowns only after the user leaves the field, not on every keystroke
-        text.inputEl.addEventListener("blur", () => this.display());
-      });
-
-    new Setting(containerEl)
-      .setName("Debounce timeout")
-      .setDesc("Delay in milliseconds before applying view mode. Set to 0 to disable. Increase if experiencing issues.")
-      .addText((cb) => {
-        cb.setPlaceholder("300")
-          .setValue(String(this.plugin.settings.debounceTimeout))
-          .onChange(async (value) => {
-            const num = Number(value);
-            this.plugin.settings.debounceTimeout = isNaN(num) ? 300 : num;
-            await this.plugin.saveSettings();
-          });
-      });
-
-    // === Behavior ===
-    new Setting(containerEl).setName("Behavior").setHeading();
-
-    new Setting(containerEl)
-      .setName("Ignore already opened files")
-      .setDesc("Don't change view mode for notes that are already open in the workspace.")
-      .addToggle((toggle) =>
-        toggle
-          .setValue(this.plugin.settings.ignoreAlreadyOpen)
-          .onChange(async (value) => {
-            this.plugin.settings.ignoreAlreadyOpen = value;
-            await this.plugin.saveSettings();
-          })
-      );
-
-    new Setting(containerEl)
-      .setName("Require frontmatter to force view")
-      .setDesc("Only apply rules if the note has an explicit frontmatter view mode set.")
-      .addToggle((toggle) => {
-        toggle
-          .setValue(this.plugin.settings.ignoreForceViewAll)
-          .onChange(async (value) => {
-            this.plugin.settings.ignoreForceViewAll = value;
-            await this.plugin.saveSettings();
-          });
-      });
-
-    // === Visual Feedback ===
-    new Setting(containerEl).setName("Visual feedback").setHeading();
-
-    new Setting(containerEl)
-      .setName("Show lock icons")
-      .setDesc("Display lock status icons next to files and folders in file explorer and notebook navigator.")
-      .addToggle((toggle) => {
-        toggle
-          .setValue(this.plugin.settings.showExplorerIcons)
-          .onChange(async (value) => {
-            this.plugin.settings.showExplorerIcons = value;
-            await this.plugin.saveSettings();
-          });
-      });
-
-    new Setting(containerEl)
-      .setName("Show lock notifications")
-      .setDesc("Display a notice when locking or unlocking files/folders via context menu or command.")
-      .addToggle((toggle) => {
-        toggle
-          .setValue(this.plugin.settings.showLockNotifications)
-          .onChange(async (value) => {
-            this.plugin.settings.showLockNotifications = value;
-            await this.plugin.saveSettings();
-          });
-      });
-
-    new Setting(containerEl)
-      .setName("Show view mode in status bar")
-      .setDesc("Display the view mode of the active note and the rule behind it. Click it to see all matching rules. Not available on mobile.")
-      .addToggle((toggle) => {
-        toggle
-          .setValue(this.plugin.settings.showStatusBar)
-          .onChange(async (value) => {
-            this.plugin.settings.showStatusBar = value;
-            await this.plugin.saveSettings();
-          });
-      });
-
-    new Setting(containerEl)
-      .setName("Frontmatter change detection")
-      .setDesc(
-        "When the frontmatter view mode key of the active note changes, update the view without requiring a file switch."
-      )
-      .addDropdown((dd) => {
-        dd.addOption("off", "Off");
-        dd.addOption("notify", "Show notification with apply button");
-        dd.addOption("auto", "Apply automatically");
-        dd.setValue(this.plugin.settings.frontmatterChangeReload).onChange(async (value) => {
-          this.plugin.settings.frontmatterChangeReload = value as "off" | "notify" | "auto";
-          await this.plugin.saveSettings();
-        });
-      });
-
-    // === View Mode Icons ===
-    new Setting(containerEl).setName("View mode icons").setHeading();
-
-    new Setting(containerEl)
-      .setDesc(createFragment((frag) => {
-        frag.appendText("Icon name from the Lucide icon set (up to v0.446.0). Browse available icons at ");
-        frag.createEl("a", { text: "lucide.dev", href: "https://lucide.dev" });
-        frag.appendText(".");
-      }));
-
-    this.addIconPickerSetting(containerEl, "Reading mode", "iconReading", VIEW_MODE_ICON_DEFAULTS.reading);
-    this.addIconPickerSetting(containerEl, "Live Preview mode", "iconLive", VIEW_MODE_ICON_DEFAULTS.live);
-    this.addIconPickerSetting(containerEl, "Source mode", "iconSource", VIEW_MODE_ICON_DEFAULTS.source);
-
-    const modes = [
-      "default",
-      `${this.plugin.settings.customFrontmatterKey}: reading`,
-      `${this.plugin.settings.customFrontmatterKey}: source`,
-      `${this.plugin.settings.customFrontmatterKey}: live`,
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return [
+      {
+        name: "Frontmatter key",
+        desc: "Custom frontmatter field to define view mode per note.",
+        aliases: ["property"],
+        control: {
+          type: "text",
+          key: "customFrontmatterKey",
+          placeholder: DEFAULT_SETTINGS.customFrontmatterKey,
+        },
+      },
+      {
+        name: "Debounce timeout",
+        desc: "Delay in milliseconds before applying view mode. Set to 0 to disable. Increase if experiencing issues.",
+        control: {
+          type: "number",
+          key: "debounceTimeout",
+          defaultValue: DEFAULT_SETTINGS.debounceTimeout,
+          min: 0,
+        },
+      },
+      {
+        type: "group",
+        heading: "Behavior",
+        items: [
+          {
+            name: "Ignore already opened files",
+            desc: "Don't change view mode for notes that are already open in the workspace.",
+            control: { type: "toggle", key: "ignoreAlreadyOpen" },
+          },
+          {
+            name: "Require frontmatter to force view",
+            desc: "Only apply rules if the note has an explicit frontmatter view mode set.",
+            control: { type: "toggle", key: "ignoreForceViewAll" },
+          },
+        ],
+      },
+      {
+        type: "group",
+        heading: "Visual feedback",
+        items: [
+          {
+            name: "Show lock icons",
+            desc: "Display lock status icons next to files and folders in file explorer and notebook navigator.",
+            control: { type: "toggle", key: "showExplorerIcons" },
+          },
+          {
+            name: "Show lock notifications",
+            desc: "Display a notice when locking or unlocking files/folders via context menu or command.",
+            control: { type: "toggle", key: "showLockNotifications" },
+          },
+          {
+            name: "Show view mode in status bar",
+            desc: "Display the view mode of the active note and the rule behind it. Click it to see all matching rules. Not available on mobile.",
+            control: { type: "toggle", key: "showStatusBar" },
+          },
+          {
+            name: "Frontmatter change detection",
+            desc: "When the frontmatter view mode key of the active note changes, update the view without requiring a file switch.",
+            control: {
+              type: "dropdown",
+              key: "frontmatterChangeReload",
+              options: {
+                off: "Off",
+                notify: "Show notification with apply button",
+                auto: "Apply automatically",
+              },
+            },
+          },
+        ],
+      },
+      {
+        type: "group",
+        heading: "View mode icons",
+        items: [
+          {
+            name: "Icon names",
+            desc: createFragment((frag) => {
+              frag.appendText("Icon name from the Lucide icon set (up to v0.446.0). Browse available icons at ");
+              frag.createEl("a", { text: "lucide.dev", href: "https://lucide.dev" });
+              frag.appendText(".");
+            }),
+          },
+          this.iconSetting("Reading mode", "iconReading", VIEW_MODE_ICON_DEFAULTS.reading),
+          this.iconSetting("Live Preview mode", "iconLive", VIEW_MODE_ICON_DEFAULTS.live),
+          this.iconSetting("Source mode", "iconSource", VIEW_MODE_ICON_DEFAULTS.source),
+        ],
+      },
+      {
+        type: "group",
+        heading: "Rules",
+        items: [
+          {
+            name: "Rule priority",
+            desc: "File pattern rules override tag rules, and tag rules override folder rules. The frontmatter of a note overrides all of them. If several file patterns or tags match, the lowest rule in the list wins. For folders, the deepest matching folder wins.",
+          },
+          {
+            name: "Lock from the context menu",
+            desc: "Right-click a file or folder to lock it to a view mode. Folders are added to the folder rules and files to the file pattern rules.",
+          },
+          {
+            name: "Writing file patterns",
+            desc: "Use a regex or an exact path. Examples: \" - All$\" (files ending with \" - All\"), \"^2024-\" (files starting with \"2024-\"), \"^Notes/draft\" (files in \"Notes\" starting with \"draft\"). Patterns are matched against the file name without \".md\". Patterns containing \"/\" are also matched against the full path.",
+          },
+        ],
+      },
+      this.folderRules(),
+      this.tagRules(),
+      this.filePatterns(),
     ];
+  }
 
-    // === Folder Rules ===
-    new Setting(containerEl).setName("Folder rules").setHeading();
-    
-    new Setting(containerEl)
-      .setDesc("Apply view mode to all notes in a folder. Use the context menu (right-click) on folders to quickly lock them. Order matters: rules are checked from bottom (highest priority) to top (lowest priority).");
+  async setControlValue(key: string, value: unknown) {
+    const settings = this.plugin.settings as unknown as Record<string, unknown>;
+    settings[key] =
+      key === "customFrontmatterKey" ? value || DEFAULT_SETTINGS.customFrontmatterKey : value;
+    await this.plugin.saveSettings();
 
-    new Setting(containerEl)
-      .setName("Add folder rule")
-      .setDesc("Click to add a new folder rule")
-      .addButton((button) => {
-        button
-          .setTooltip("Add folder rule")
-          .setButtonText("+")
-          .setCta()
-          .onClick(async () => {
-            this.plugin.settings.folderRules.push({
-              path: "",
-              mode: "",
-            });
-            await this.plugin.saveSettings();
-            this.display();
-          });
-      });
+    if (key === "showExplorerIcons") decorateFileExplorer(this.plugin);
+    // Rules are stored together with the key, so their modes have to be read again.
+    if (key === "customFrontmatterKey") this.update();
+  }
 
-    this.plugin.settings.folderRules.forEach((folderMode, index) => {
-      const div = containerEl.createDiv();
-      div.addClass("force-view-mode-div");
-      div.addClass("force-view-mode-folder");
-
-      const s = new Setting(this.containerEl)
-        .addSearch((cb) => {
-          cb.setPlaceholder("Example: folder1/templates")
-            .setValue(folderMode.path)
-            .onChange(async (newFolder) => {
-              if (
-                newFolder &&
-                this.plugin.settings.folderRules.some((e) => e.path == newFolder)
-              ) {
-                console.error(
-                  "ForceViewMode: This folder already has a template associated with",
-                  newFolder
-                );
-                return;
-              }
-              this.plugin.settings.folderRules[index].path = newFolder;
-              await this.plugin.saveSettings();
-            });
-        })
-        .addDropdown((cb) => {
-          modes.forEach((mode) => {
-            cb.addOption(mode, mode);
-          });
-          cb.setValue(folderMode.mode || "default").onChange(async (value) => {
-            this.plugin.settings.folderRules[index].mode = value;
-            await this.plugin.saveSettings();
-          });
-        })
-        .addExtraButton((cb) => {
-          cb.setIcon("cross")
-            .setTooltip("Delete")
-            .onClick(async () => {
-              this.plugin.settings.folderRules.splice(index, 1);
-              await this.plugin.saveSettings();
-              this.display();
-            });
+  private folderRules() {
+    const rules = this.plugin.settings.folderRules;
+    return this.ruleList<PathRule>({
+      key: "folderRules",
+      heading: "Folder rules",
+      name: "folder rule",
+      emptyState: "No folder rules yet. They apply to all notes in a folder.",
+      rules,
+      create: () => ({ path: "", mode: "" }),
+      getValue: (rule) => rule.path,
+      render: (setting, rule) => {
+        const save = (path: string) => this.updateRule(rule, { path });
+        const { search, onInput } = this.addRuleField(setting, {
+          label: "Folder",
+          placeholder: "Example: folder1/templates",
+          value: rule.path,
+          isDuplicate: (path) =>
+            rules.some((other) => other !== rule && normalizePath(other.path) === normalizePath(path)),
+          save,
         });
-
-      s.infoEl.remove();
-      div.appendChild(containerEl.lastChild as Node);
-    });
-
-    // === Tag Rules ===
-    new Setting(containerEl).setName("Tag rules").setHeading();
-
-    new Setting(containerEl)
-      .setDesc("Apply view mode to notes that have a specific tag. Tag rules override folder rules but can be overridden by file pattern rules.");
-
-    new Setting(containerEl)
-      .setName("Add tag rule")
-      .setDesc("Click to add a new tag rule")
-      .addButton((button) => {
-        button
-          .setTooltip("Add tag rule")
-          .setButtonText("+")
-          .setCta()
-          .onClick(async () => {
-            this.plugin.settings.tagRules.push({ tag: "", mode: "" });
-            await this.plugin.saveSettings();
-            this.display();
-          });
-      });
-
-    this.plugin.settings.tagRules.forEach((tagRule, index) => {
-      const div = containerEl.createDiv();
-      div.addClass("force-view-mode-div");
-      div.addClass("force-view-mode-folder");
-
-      const s = new Setting(this.containerEl)
-        .addSearch((cb) => {
-          cb.setPlaceholder("Example: sent, published")
-            .setValue(tagRule.tag)
-            .onChange(async (value) => {
-              if (
-                value &&
-                this.plugin.settings.tagRules.some((e) => e.tag === value)
-              ) {
-                console.error("ForceViewMode: Tag rule already exists", value);
-                return;
-              }
-              this.plugin.settings.tagRules[index].tag = value;
-              await this.plugin.saveSettings();
-            });
-        })
-        .addDropdown((cb) => {
-          modes.forEach((mode) => {
-            cb.addOption(mode, mode);
-          });
-          cb.setValue(tagRule.mode || "default").onChange(async (value) => {
-            this.plugin.settings.tagRules[index].mode = value;
-            await this.plugin.saveSettings();
-          });
-        })
-        .addExtraButton((cb) => {
-          cb.setIcon("cross")
-            .setTooltip("Delete")
-            .onClick(async () => {
-              this.plugin.settings.tagRules.splice(index, 1);
-              await this.plugin.saveSettings();
-              this.display();
-            });
-        });
-
-      s.infoEl.remove();
-      div.appendChild(containerEl.lastChild as Node);
-    });
-
-    // === File Pattern Rules ===
-    new Setting(containerEl).setName("File pattern rules").setHeading();
-    
-    new Setting(containerEl)
-      .setDesc("Match files using regex patterns or exact paths. Use the context menu (right-click) on files to quickly lock them. Examples: \" - All$\" (files ending with \" - all\"), \"^2024-\" (files starting with \"2024-\"), \"^Notes/draft\" (files in \"Notes\" starting with \"draft\"). Patterns are matched against the file name without \".md\". Patterns containing \"/\" are also matched against the full path. Note: File patterns override folder rules for matching files.");
-
-    new Setting(containerEl)
-      .setName("Add file pattern")
-      .setDesc("Click to add a new file pattern rule")
-      .addButton((button) => {
-        button
-          .setTooltip("Add file pattern")
-          .setButtonText("+")
-          .setCta()
-          .onClick(async () => {
-            this.plugin.settings.filePatterns.push({
-              pattern: "",
-              mode: "",
-            });
-            await this.plugin.saveSettings();
-            this.display();
-          });
-      });
-
-    this.plugin.settings.filePatterns.forEach((file, index) => {
-      const div = containerEl.createDiv();
-      div.addClass("force-view-mode-div");
-      div.addClass("force-view-mode-folder");
-
-      const matchCountEl = createSpan({ cls: "current-view-match-count" });
-      matchCountEl.setAttribute("aria-live", "polite");
-
-      const s = new Setting(this.containerEl)
-        .addSearch((cb) => {
-          const showPreview = (pattern: string) => {
-            const valid = isValidFilePattern(pattern);
-            cb.inputEl.toggleClass("current-view-invalid", !valid);
-            cb.inputEl.setAttribute("aria-invalid", String(!valid));
-            cb.inputEl.title = valid ? "" : "Invalid regular expression. This rule is ignored.";
-            matchCountEl.setText(describePatternMatches(pattern, this.app.vault.getMarkdownFiles()));
-          };
-          showPreview(file.pattern);
-          cb.setPlaceholder(`Example: " - All$" or "1900-01")`)
-            .setValue(file.pattern)
-            .onChange(async (value) => {
-              showPreview(value);
-              if (
-                value &&
-                this.plugin.settings.filePatterns.some((e) => e.pattern == value)
-              ) {
-                console.error("ForceViewMode: Pattern already exists", value);
-                return;
-              }
-              this.plugin.settings.filePatterns[index].pattern = value;
-              await this.plugin.saveSettings();
-            });
-        })
-        .addDropdown((cb) => {
-          modes.forEach((mode) => {
-            cb.addOption(mode, mode);
-          });
-          cb.setValue(file.mode || "default").onChange(async (value) => {
-            this.plugin.settings.filePatterns[index].mode = value;
-            await this.plugin.saveSettings();
-          });
-        })
-        .addExtraButton((cb) => {
-          cb.setIcon("cross")
-            .setTooltip("Delete")
-            .onClick(async () => {
-              this.plugin.settings.filePatterns.splice(index, 1);
-              await this.plugin.saveSettings();
-              this.display();
-            });
-        });
-
-      s.controlEl.prepend(matchCountEl);
-      s.infoEl.remove();
-      div.appendChild(containerEl.lastChild as Node);
+        new FolderSuggest(this.app, search.inputEl, onInput);
+      },
     });
   }
 
-  private addIconPickerSetting(
-    containerEl: HTMLElement,
+  private tagRules() {
+    const rules = this.plugin.settings.tagRules;
+    return this.ruleList<TagRule>({
+      key: "tagRules",
+      heading: "Tag rules",
+      name: "tag rule",
+      emptyState: "No tag rules yet. They apply to all notes with a tag in their frontmatter.",
+      rules,
+      create: () => ({ tag: "", mode: "" }),
+      getValue: (rule) => rule.tag,
+      sortable: true,
+      render: (setting, rule) => {
+        this.addRuleField(setting, {
+          label: "Tag",
+          placeholder: "Example: published",
+          value: rule.tag,
+          isDuplicate: (tag) =>
+            rules.some((other) => other !== rule && normalizeTag(other.tag) === normalizeTag(tag)),
+          save: (tag) => this.updateRule(rule, { tag }),
+        });
+      },
+    });
+  }
+
+  private filePatterns() {
+    const rules = this.plugin.settings.filePatterns;
+    return this.ruleList<PatternRule>({
+      key: "filePatterns",
+      heading: "File pattern rules",
+      name: "file pattern",
+      emptyState: "No file patterns yet. They apply to notes with a matching name or path.",
+      rules,
+      create: () => ({ pattern: "", mode: "" }),
+      getValue: (rule) => rule.pattern,
+      sortable: true,
+      render: (setting, rule) => {
+        const matchCountEl = setting.controlEl.createSpan({ cls: "current-view-match-count" });
+        matchCountEl.setAttribute("aria-live", "polite");
+        this.addRuleField(setting, {
+          label: "File pattern",
+          placeholder: "Example: ^2024-",
+          value: rule.pattern,
+          isDuplicate: (pattern) =>
+            rules.some((other) => other !== rule && other.pattern === pattern),
+          save: (pattern) => this.updateRule(rule, { pattern }),
+          check: (pattern) => {
+            const isValid = isValidFilePattern(pattern);
+            matchCountEl.setText(
+              isValid ? describePatternMatches(pattern, this.app.vault.getMarkdownFiles()) : ""
+            );
+            return isValid ? null : "Invalid regular expression. This rule is ignored.";
+          },
+        });
+      },
+    });
+  }
+
+  private ruleList<T extends Rule>(options: RuleListOptions<T>): SettingDefinitionList {
+    const { heading, name, emptyState, rules, getValue } = options;
+    const save = (changed: T[]) => {
+      (this.plugin.settings as unknown as Record<RuleListKey, T[]>)[options.key] = changed;
+      void this.plugin.saveSettings();
+      this.update();
+    };
+
+    return {
+      type: "list",
+      heading,
+      emptyState,
+      addItem: { name: `Add ${name}`, action: () => save([...rules, options.create()]) },
+      onDelete: (index) => save(rules.filter((_, i) => i !== index)),
+      onReorder: options.sortable
+        ? (from, to) => {
+            const reordered = rules.filter((_, i) => i !== from);
+            reordered.splice(to, 0, rules[from]);
+            save(reordered);
+          }
+        : undefined,
+      items: rules.map((rule, index) => ({
+        // Obsidian identifies rows by their name, so it has to be unique.
+        name: `${name.charAt(0).toUpperCase()}${name.slice(1)} ${index + 1}: ${getValue(rule)}`,
+        render: (setting: Setting) => {
+          setting.setClass("current-view-rule");
+          options.render(setting, rule);
+          this.addModeDropdown(setting, rule);
+        },
+      })),
+    };
+  }
+
+  private addRuleField(setting: Setting, field: RuleField) {
+    let search!: SearchComponent;
+    const onInput = (value: string) => {
+      if (value && field.isDuplicate(value)) {
+        setting.setErrorMessage("There is already a rule for this. The change is not saved.");
+        return;
+      }
+      setting.setErrorMessage(field.check?.(value) ?? null);
+      field.save(value);
+    };
+
+    setting.addSearch((component) => {
+      search = component;
+      component.setPlaceholder(field.placeholder).setValue(field.value).onChange(onInput);
+      component.inputEl.setAttribute("aria-label", field.label);
+    });
+    setting.setErrorMessage(field.check?.(field.value) ?? null);
+    return { search, onInput };
+  }
+
+  private addModeDropdown(setting: Setting, rule: Rule) {
+    const { settings } = this.plugin;
+    setting.addDropdown((dropdown) => {
+      dropdown.addOption("default", "Default");
+      for (const mode of VIEW_MODES) dropdown.addOption(mode, MODE_LABELS[mode]);
+      dropdown.selectEl.setAttribute("aria-label", "View mode");
+      dropdown
+        .setValue(parseRuleMode(rule.mode, settings.customFrontmatterKey) ?? "default")
+        .onChange((mode) =>
+          this.updateRule(rule, {
+            mode: mode === "default" ? mode : `${settings.customFrontmatterKey}: ${mode}`,
+          })
+        );
+    });
+  }
+
+  private updateRule<T extends Rule>(rule: T, changes: Partial<T>) {
+    Object.assign(rule, changes);
+    void this.plugin.saveSettings();
+  }
+
+  private iconSetting(
     name: string,
-    key: "iconReading" | "iconLive" | "iconSource",
+    key: keyof Pick<CurrentViewSettings, "iconReading" | "iconLive" | "iconSource">,
     defaultIcon: string
-  ) {
-    const setting = new Setting(containerEl).setName(name);
+  ): SettingDefinition {
+    const save = async (icon: string) => {
+      this.plugin.settings[key] = icon;
+      await this.plugin.saveSettings();
+      decorateFileExplorer(this.plugin);
+    };
 
-    setting.addText((text) => {
-      text
-        .setPlaceholder(defaultIcon)
-        .setValue(this.plugin.settings[key])
-        .onChange(async (value) => {
-          const icon = value.trim() || defaultIcon;
-          this.plugin.settings[key] = icon;
-          previewEl.empty();
-          setIcon(previewEl, icon);
-          await this.plugin.saveSettings();
-          decorateFileExplorer(this.plugin);
-        });
-    });
+    return {
+      name,
+      aliases: ["icon"],
+      render: (setting) => {
+        setting.addText((text) =>
+          text
+            .setPlaceholder(defaultIcon)
+            .setValue(this.plugin.settings[key])
+            .onChange((value) => {
+              const icon = value.trim() || defaultIcon;
+              setIcon(previewEl, icon);
+              void save(icon);
+            })
+        );
 
-    const previewEl = setting.controlEl.createSpan({ cls: "current-view-icon-preview" });
-    setIcon(previewEl, this.plugin.settings[key]);
+        const previewEl = setting.controlEl.createSpan({ cls: "current-view-icon-preview" });
+        setIcon(previewEl, this.plugin.settings[key]);
 
-    setting.addExtraButton((btn) => {
-      btn
-        .setIcon("rotate-ccw")
-        .setTooltip("Reset to default")
-        .onClick(async () => {
-          this.plugin.settings[key] = defaultIcon;
-          await this.plugin.saveSettings();
-          this.display();
-        });
-    });
+        setting.addExtraButton((button) =>
+          button
+            .setIcon("rotate-ccw")
+            .setTooltip("Reset to default")
+            .onClick(() => {
+              void save(defaultIcon);
+              this.update();
+            })
+        );
+      },
+    };
   }
 }
