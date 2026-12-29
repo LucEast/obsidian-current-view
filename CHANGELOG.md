@@ -1,3 +1,10 @@
+## [1.7.1](https://github.com/LucEast/obsidian-current-view/compare/1.7.0...1.7.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* stop redrawing Notebook Navigator lock icons in a loop ([ee8a86d](https://github.com/LucEast/obsidian-current-view/commit/ee8a86db7a781d25618f83ae5d1966d3bf4080de))
+
 # [1.7.0](https://github.com/LucEast/obsidian-current-view/compare/1.6.5...1.7.0) (2026-12-28)
 
 
