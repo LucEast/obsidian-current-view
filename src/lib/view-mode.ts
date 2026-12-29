@@ -23,16 +23,24 @@ export const parseRuleMode = (rawMode: string | null | undefined): ViewMode | nu
   return isValidMode(value) ? value : null;
 };
 
-/** Reads the view mode key from the frontmatter. An exact match wins over a different case. */
+/** Finds a key in the frontmatter. An exact match wins over a different case. */
+export const findFrontmatterKey = (
+  frontmatter: Record<string, unknown> | null | undefined,
+  key: string
+): string | null => {
+  const names = Object.keys(frontmatter ?? {});
+  if (names.includes(key)) return key;
+  const normalizedKey = key.trim().toLowerCase();
+  return names.find((name) => name.trim().toLowerCase() === normalizedKey) ?? null;
+};
+
+/** Reads the view mode key from the frontmatter. */
 export const getFrontmatterValue = (
   frontmatter: Record<string, unknown> | null | undefined,
   key: string
 ): unknown => {
-  if (!frontmatter) return null;
-  if (key in frontmatter) return frontmatter[key];
-  const normalizedKey = key.trim().toLowerCase();
-  const match = Object.keys(frontmatter).find((name) => name.trim().toLowerCase() === normalizedKey);
-  return match === undefined ? null : frontmatter[match];
+  const name = findFrontmatterKey(frontmatter, key);
+  return name === null ? null : frontmatter?.[name];
 };
 
 export const resolveViewModeDecision = ({
