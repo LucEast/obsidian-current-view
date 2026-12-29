@@ -1,15 +1,13 @@
 /**
  * Notebook Navigator Integration
  *
- * This module provides compatibility with the Notebook Navigator plugin:
- * - Uses the official Notebook Navigator API (v1.2.0+) for context menu items
- * - Uses MutationObserver for file icon decorations (since no API exists for that yet)
- *
- * The menu API provides a clean, reliable way to add lock/unlock menu items
- * without DOM hacking.
+ * - Menu items use the official Notebook Navigator API (v1.2.0+).
+ * - Lock icons are added to the DOM, because the API does not offer icons for
+ *   files. Only the Notebook Navigator views are observed, and the DOM is only
+ *   touched when an icon changes. Otherwise every update would trigger the next.
  */
 
-import { setIcon } from "obsidian";
+import { setIcon, type MenuItem } from "obsidian";
 import type CurrentViewSettingsPlugin from "../main";
 import type { ViewLockMode } from "../lib/rules";
 import { resolveLockModeForPath } from "../lib/rules";
@@ -18,259 +16,169 @@ import type { NotebookNavigatorAPI, MenuExtensionDispose } from "../types/notebo
 import { getModeIcon } from "../lib/icons";
 
 const VIEW_LOCKS: ViewLockMode[] = ["reading", "source", "live"];
+const VIEW_TYPE = "notebook-navigator";
+const BADGE_CLASS = "current-view-lock-nn";
+const REFRESH_DELAY_MS = 150;
 
-let fileListObserver: MutationObserver | null = null;
-let fileMenuDispose: MenuExtensionDispose | null = null;
-let folderMenuDispose: MenuExtensionDispose | null = null;
-let decorateDebounceTimer: number | null = null;
+let activePlugin: CurrentViewSettingsPlugin | null = null;
+let registeredApi: NotebookNavigatorAPI | null = null;
+let menuDisposers: MenuExtensionDispose[] = [];
+let observer: MutationObserver | null = null;
+let observedViews: HTMLElement[] = [];
+let refreshTimer: number | null = null;
 
-/**
- * Get the Notebook Navigator API if available
- */
+export const initNotebookNavigatorIntegration = (plugin: CurrentViewSettingsPlugin) => {
+  activePlugin = plugin;
+  observer = new MutationObserver(refreshNotebookNavigator);
+  // All plugins are loaded once the layout is ready.
+  plugin.app.workspace.onLayoutReady(refreshNotebookNavigator);
+};
+
+export const destroyNotebookNavigatorIntegration = () => {
+  activePlugin = null;
+  if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+  refreshTimer = null;
+
+  disposeMenus();
+  registeredApi = null;
+
+  observer?.disconnect();
+  observer = null;
+  observedViews.forEach(clearBadges);
+  observedViews = [];
+};
+
+/** Updates menus and lock icons. Calls in quick succession are combined. */
+export const refreshNotebookNavigator = () => {
+  if (!activePlugin) return;
+  if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+  refreshTimer = window.setTimeout(() => {
+    refreshTimer = null;
+    const plugin = activePlugin;
+    if (!plugin) return;
+    syncMenus(plugin);
+    syncObservedViews(plugin);
+    observedViews.forEach((viewEl) => decorateView(viewEl, plugin));
+  }, REFRESH_DELAY_MS);
+};
+
 const getNotebookNavigatorAPI = (plugin: CurrentViewSettingsPlugin): NotebookNavigatorAPI | null => {
   // @ts-ignore - accessing plugin registry
-  const api = plugin.app.plugins?.plugins?.['notebook-navigator']?.api as NotebookNavigatorAPI | undefined;
+  const api = plugin.app.plugins?.plugins?.["notebook-navigator"]?.api as NotebookNavigatorAPI | undefined;
   return api ?? null;
 };
 
-/**
- * Initialize Notebook Navigator integration
- */
-export const initNotebookNavigatorIntegration = (plugin: CurrentViewSettingsPlugin) => {
-  // Try to register immediately
-  tryRegisterMenus(plugin);
-  
-  // Also try again after a delay, in case Notebook Navigator loads after us
-  window.setTimeout(() => {
-    if (!fileMenuDispose && !folderMenuDispose) {
-      tryRegisterMenus(plugin);
-    }
-  }, 1000);
-
-  // Watch for file list changes to add icons
-  setupFileListObserver(plugin);
+const disposeMenus = () => {
+  menuDisposers.forEach((dispose) => dispose());
+  menuDisposers = [];
 };
 
-/**
- * Try to register menu items with Notebook Navigator
- */
-const tryRegisterMenus = (plugin: CurrentViewSettingsPlugin) => {
+/** Notebook Navigator creates a new API object whenever it is loaded, e.g. after an update. */
+const syncMenus = (plugin: CurrentViewSettingsPlugin) => {
   const api = getNotebookNavigatorAPI(plugin);
-  
-  if (api?.menus) {
-    // Register menu items using the official API
-    fileMenuDispose = api.menus.registerFileMenu((ctx) => {
-      if (ctx.selection.mode !== 'single') {
-        return; // Only show menu for single file selection
-      }
+  if (api === registeredApi) return;
 
-      addLockMenuItemsToNotebookNavigator((cb) => ctx.addItem(cb), ctx.file.path, "file", plugin);
-    });
+  disposeMenus();
+  registeredApi = api;
+  if (!api?.menus) return;
 
-    folderMenuDispose = api.menus.registerFolderMenu((ctx) => {
-      addLockMenuItemsToNotebookNavigator((cb) => ctx.addItem(cb), ctx.folder.path, "folder", plugin);
-    });
-  }
+  menuDisposers = [
+    api.menus.registerFileMenu((ctx) => {
+      if (ctx.selection.mode !== "single") return;
+      addLockMenuItems((cb) => ctx.addItem(cb), ctx.file.path, "file", plugin);
+    }),
+    api.menus.registerFolderMenu((ctx) => {
+      addLockMenuItems((cb) => ctx.addItem(cb), ctx.folder.path, "folder", plugin);
+    }),
+  ];
 };
 
-/**
- * Cleanup observers and listeners
- */
-export const destroyNotebookNavigatorIntegration = () => {
-  // Dispose menu registrations
-  fileMenuDispose?.();
-  fileMenuDispose = null;
-  folderMenuDispose?.();
-  folderMenuDispose = null;
-
-  // Cleanup file list observer and pending debounce
-  if (decorateDebounceTimer) {
-    window.clearTimeout(decorateDebounceTimer);
-    decorateDebounceTimer = null;
-  }
-  fileListObserver?.disconnect();
-  fileListObserver = null;
-  
-  clearNotebookNavigatorDecorations();
-};
-
-/**
- * Add lock/unlock menu items using Notebook Navigator's menu API
- */
-const addLockMenuItemsToNotebookNavigator = (
-  addItem: (cb: (item: import("obsidian").MenuItem) => void) => void,
+const addLockMenuItems = (
+  addItem: (cb: (item: MenuItem) => void) => void,
   path: string,
   type: LockTarget,
   plugin: CurrentViewSettingsPlugin
 ) => {
   const existing = resolveLockModeForPath(plugin.app, plugin.settings, path);
 
-  // Add lock options for modes that aren't already set
   VIEW_LOCKS.filter((mode) => !existing || !existing.includes(mode)).forEach((mode) => {
     addItem((item) => {
       item
         .setTitle(`Lock ${mode.charAt(0).toUpperCase() + mode.slice(1)}`)
         .setIcon("lock")
-        .onClick(async () => {
-          await setLock(plugin, type, path, mode);
-          decorateNotebookNavigator(plugin);
-        });
+        .onClick(() => setLock(plugin, type, path, mode));
     });
   });
 
-  // Add unlock option if currently locked
   if (existing) {
     addItem((item) => {
       item
         .setTitle("Unlock")
         .setIcon("unlock")
-        .onClick(async () => {
-          await removeLock(plugin, type, path);
-          decorateNotebookNavigator(plugin);
-        });
+        .onClick(() => removeLock(plugin, type, path));
     });
   }
 };
 
-/**
- * Extract file/folder path from a Notebook Navigator element
- * (Still needed for icon decorations)
- */
-const extractPathFromElement = (el: HTMLElement): string | null => {
-  // Try data-path attribute on element itself (most common for .nn-file)
-  let dataPath = el.getAttribute("data-path");
-  if (dataPath) {
-    return dataPath;
-  }
+const syncObservedViews = (plugin: CurrentViewSettingsPlugin) => {
+  const views = plugin.app.workspace
+    .getLeavesOfType(VIEW_TYPE)
+    .map((leaf) => leaf.view.containerEl);
+  const isUnchanged =
+    views.length === observedViews.length && views.every((view, i) => view === observedViews[i]);
+  if (isUnchanged) return;
 
-  // Try to find data-path in ANY child element
-  const childWithPath = el.querySelector("[data-path]");
-  if (childWithPath) {
-    dataPath = childWithPath.getAttribute("data-path");
-    if (dataPath) {
-      return dataPath;
-    }
-  }
-
-  // Try aria-label as fallback
-  const ariaLabel = el.getAttribute("aria-label");
-  if (ariaLabel) {
-    return ariaLabel;
-  }
-
-  return null;
+  observer?.disconnect();
+  observedViews = views;
+  views.forEach((view) =>
+    observer?.observe(view, {
+      childList: true,
+      subtree: true,
+      // Set when a row is reused for another file, e.g. after renaming it.
+      attributes: true,
+      attributeFilter: ["data-path"],
+    })
+  );
 };
 
-/**
- * Watch for Notebook Navigator file list changes to add lock icons
- */
-const setupFileListObserver = (plugin: CurrentViewSettingsPlugin) => {
-  fileListObserver = new MutationObserver(() => {
-    if (decorateDebounceTimer) window.clearTimeout(decorateDebounceTimer);
-    decorateDebounceTimer = window.setTimeout(() => {
-      decorateDebounceTimer = null;
-      decorateNotebookNavigator(plugin);
-    }, 150);
-  });
-
-  // Observe the entire document for nn-file elements
-  fileListObserver.observe(activeDocument.body, {
-    childList: true,
-    subtree: true,
-  });
-
-  // Initial decoration
-  decorateNotebookNavigator(plugin);
-};
-
-/**
- * Add lock icons to Notebook Navigator file and folder items
- */
-export const decorateNotebookNavigator = (plugin: CurrentViewSettingsPlugin) => {
+const decorateView = (viewEl: HTMLElement, plugin: CurrentViewSettingsPlugin) => {
   if (!plugin.settings.showExplorerIcons) {
-    clearNotebookNavigatorDecorations();
+    clearBadges(viewEl);
     return;
   }
 
-  // Build lookup maps once per decoration pass (avoid O(N×M) vault queries)
-  const allFiles = plugin.app.vault.getFiles();
-  const filePathByName = new Map<string, string>();
-  for (const f of allFiles) {
-    filePathByName.set(f.path, f.path);
-    filePathByName.set(f.name, f.path);
-    filePathByName.set(f.basename, f.path);
-  }
-
-  const allFolders = plugin.app.vault.getAllFolders();
-  const folderPathByName = new Map<string, string>();
-  for (const f of allFolders) {
-    folderPathByName.set(f.path, f.path);
-    folderPathByName.set(f.name, f.path);
-  }
-
-  // Decorate files in the file list
-  const fileItems = activeDocument.querySelectorAll(".nn-file");
-
-  fileItems.forEach((fileEl) => {
-    const path = extractPathFromElement(fileEl as HTMLElement);
-    if (!path) return;
-
-    const resolvedPath = filePathByName.get(path) ?? null;
-    if (!resolvedPath) return;
-
-    const mode = resolveLockModeForPath(plugin.app, plugin.settings, resolvedPath);
-
-    // Look for .nn-file-name (where we'll add the icon)
-    const titleEl = fileEl.querySelector(".nn-file-name") as HTMLElement;
-    if (!titleEl) return;
-
-    // Always call addLockBadge - it will remove the badge if mode is null
-    addLockBadge(titleEl, mode, plugin);
-  });
-
-  // Decorate folders in the navigation pane
-  const folderItems = activeDocument.querySelectorAll(".nn-folder");
-
-  folderItems.forEach((folderEl) => {
-    const path = extractPathFromElement(folderEl as HTMLElement);
-    if (!path) return;
-
-    const resolvedPath = folderPathByName.get(path) ?? null;
-    if (!resolvedPath) return;
-
-    const mode = resolveLockModeForPath(plugin.app, plugin.settings, resolvedPath);
-
-    // Look for .nn-navitem-name (where we'll add the icon)
-    const titleEl = folderEl.querySelector(".nn-navitem-name") as HTMLElement;
-    if (!titleEl) return;
-
-    // Always call addLockBadge - it will remove the badge if mode is null
-    addLockBadge(titleEl, mode, plugin);
-  });
+  viewEl
+    .querySelectorAll<HTMLElement>(".nn-file[data-path], .nn-folder[data-path]")
+    .forEach((rowEl) => {
+      const titleEl = rowEl.querySelector<HTMLElement>(".nn-file-name, .nn-navitem-name");
+      const path = rowEl.getAttribute("data-path");
+      if (!titleEl || !path) return;
+      updateBadge(titleEl, resolveLockModeForPath(plugin.app, plugin.settings, path), plugin);
+    });
 };
 
-/**
- * Add or update lock badge on a title element
- */
-const addLockBadge = (titleEl: HTMLElement, mode: string | null, plugin: CurrentViewSettingsPlugin) => {
-  const existing = titleEl.querySelector<HTMLElement>(".current-view-lock-nn");
-
-  if (mode) {
-    const badge: HTMLElement = existing ?? createSpan({ cls: "current-view-lock-nn" });
-    badge.setAttribute("aria-label", `Locked ${mode}`);
-    badge.innerHTML = "";
-    setIcon(badge, getModeIcon(mode, plugin.settings));
-    if (!existing) {
-      titleEl.appendChild(badge);
-    }
-  } else if (existing) {
-    existing.remove();
+const updateBadge = (
+  titleEl: HTMLElement,
+  mode: string | null,
+  plugin: CurrentViewSettingsPlugin
+) => {
+  const existing = titleEl.querySelector<HTMLElement>(`.${BADGE_CLASS}`);
+  if (!mode) {
+    existing?.remove();
+    return;
   }
+
+  const icon = getModeIcon(mode, plugin.settings);
+  const label = `Locked ${mode}`;
+  if (existing?.dataset.icon === icon && existing.getAttribute("aria-label") === label) return;
+
+  const badge = existing ?? createSpan({ cls: BADGE_CLASS });
+  badge.dataset.icon = icon;
+  badge.setAttribute("aria-label", label);
+  badge.replaceChildren();
+  setIcon(badge, icon);
+  if (!existing) titleEl.appendChild(badge);
 };
 
-/**
- * Remove all Notebook Navigator lock decorations
- */
-export const clearNotebookNavigatorDecorations = () => {
-  activeDocument.querySelectorAll(".current-view-lock-nn").forEach((el) => el.remove());
-};
+const clearBadges = (viewEl: HTMLElement) =>
+  viewEl.querySelectorAll(`.${BADGE_CLASS}`).forEach((el) => el.remove());
