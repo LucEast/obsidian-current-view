@@ -274,7 +274,7 @@ describe("resolveLockModeForPath", () => {
       filePatterns: [{ pattern: "templates/index.md", mode: `${key}: source` }],
     });
 
-    expect(resolveLockModeForPath(app, settings, file.path)).toBe(`${key}: reading`);
+    expect(resolveLockModeForPath(app, settings, file.path)).toBe("reading");
   });
 
   test.each([
@@ -292,7 +292,7 @@ describe("resolveLockModeForPath", () => {
     const file = new TFile("note.md");
     const app = makeApp(["a", "b"]);
     app.vault.getAbstractFileByPath = () => file;
-    expect(resolveLockModeForPath(app, makeSettings(overrides), file.path)).toBe(`${key}: source`);
+    expect(resolveLockModeForPath(app, makeSettings(overrides), file.path)).toBe("source");
   });
 
   test("uses the deepest rule for folders", () => {
@@ -303,8 +303,30 @@ describe("resolveLockModeForPath", () => {
       ],
     });
     const app = new App();
-    expect(resolveLockModeForPath(app, settings, "docs/drafts/old")).toBe(`${key}: live`);
-    expect(resolveLockModeForPath(app, settings, "docs")).toBe(`${key}: reading`);
+    expect(resolveLockModeForPath(app, settings, "docs/drafts/old")).toBe("live");
+    expect(resolveLockModeForPath(app, settings, "docs")).toBe("reading");
     expect(resolveLockModeForPath(app, settings, "other")).toBeNull();
+  });
+
+  test("keeps rules and locks after the frontmatter key was changed", () => {
+    const file = new TFile("docs/note.md");
+    const app = makeApp({ tags: [] });
+    const settings = makeSettings({
+      customFrontmatterKey: "reading mode",
+      folderRules: [{ path: "docs", mode: `${key}: source` }],
+      filePatterns: [{ pattern: "docs/note.md", mode: `${key}: live` }],
+    });
+    app.vault.getAbstractFileByPath = (path: string) => (path === file.path ? file : null);
+
+    expect(explainViewMode(app, settings, file).mode).toBe("live");
+    expect(resolveLockModeForPath(app, settings, file.path)).toBe("live");
+    expect(resolveLockModeForPath(app, settings, "docs")).toBe("source");
+  });
+
+  test("reads the frontmatter key in a different case", () => {
+    const file = new TFile("note.md");
+    const { mode, winner } = explainViewMode(makeApp({ "Current View": "live" }), makeSettings(), file);
+    expect(mode).toBe("live");
+    expect(winner?.kind).toBe("frontmatter");
   });
 });

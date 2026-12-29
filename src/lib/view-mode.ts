@@ -13,25 +13,34 @@ export const normalizeFrontmatterMode = (value: unknown): ViewMode | null => {
   return isValidMode(value.trim()) ? (value.trim() as ViewMode) : null;
 };
 
-export const parseRuleMode = (
-  rawMode: string | null | undefined,
-  customFrontmatterKey: string
-): ViewMode | null => {
-  if (!rawMode) return null;
-  const [key, value] = rawMode.split(":").map((s) => s.trim());
-  if (key === "default") return null;
-  if (key !== customFrontmatterKey) return null;
+/**
+ * Reads the mode of a rule, e.g. "current view: reading". The key in front of it is the
+ * frontmatter key from when the rule was saved. It is ignored, so that rules still work
+ * after the key was changed.
+ */
+export const parseRuleMode = (rawMode: string | null | undefined): ViewMode | null => {
+  const value = rawMode?.slice(rawMode.lastIndexOf(":") + 1).trim();
   return isValidMode(value) ? value : null;
+};
+
+/** Reads the view mode key from the frontmatter. An exact match wins over a different case. */
+export const getFrontmatterValue = (
+  frontmatter: Record<string, unknown> | null | undefined,
+  key: string
+): unknown => {
+  if (!frontmatter) return null;
+  if (key in frontmatter) return frontmatter[key];
+  const normalizedKey = key.trim().toLowerCase();
+  const match = Object.keys(frontmatter).find((name) => name.trim().toLowerCase() === normalizedKey);
+  return match === undefined ? null : frontmatter[match];
 };
 
 export const resolveViewModeDecision = ({
   matchedRuleModes,
   frontmatterValue,
-  customFrontmatterKey,
 }: {
   matchedRuleModes: Array<string>;
   frontmatterValue: unknown;
-  customFrontmatterKey: string;
 }): { mode: ViewMode | null; source: ModeSource | null } => {
   const normalizedFrontmatter = normalizeFrontmatterMode(frontmatterValue);
   if (normalizedFrontmatter) {
@@ -42,7 +51,7 @@ export const resolveViewModeDecision = ({
   let source: ModeSource | null = null;
 
   for (const ruleMode of matchedRuleModes) {
-    const parsed = parseRuleMode(ruleMode, customFrontmatterKey);
+    const parsed = parseRuleMode(ruleMode);
     if (parsed !== null) {
       resolvedMode = parsed;
       source = "rule";

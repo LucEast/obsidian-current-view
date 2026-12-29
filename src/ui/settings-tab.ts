@@ -182,8 +182,6 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
     await this.plugin.saveSettings();
 
     if (key === "showExplorerIcons") decorateFileExplorer(this.plugin);
-    // Rules are stored together with the key, so their modes have to be read again.
-    if (key === "customFrontmatterKey") this.update();
   }
 
   private folderRules() {
@@ -328,7 +326,7 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
       for (const mode of VIEW_MODES) dropdown.addOption(mode, MODE_LABELS[mode]);
       dropdown.selectEl.setAttribute("aria-label", "View mode");
       dropdown
-        .setValue(parseRuleMode(rule.mode, settings.customFrontmatterKey) ?? "default")
+        .setValue(parseRuleMode(rule.mode) ?? "default")
         .onChange((mode) =>
           this.updateRule(rule, {
             mode: mode === "default" ? mode : `${settings.customFrontmatterKey}: ${mode}`,
