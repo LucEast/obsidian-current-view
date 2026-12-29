@@ -131,7 +131,7 @@ current view: reading     # Options: reading, source, live
 ---
 ```
 
-You can customize the frontmatter key in plugin settings (e.g., change it to `view-mode` or `display`). The key is not case-sensitive. Changing it does not affect your folder, tag and file rules, but notes that still use the old key are not updated.
+You can customize the frontmatter key in plugin settings (e.g., change it to `view-mode` or `display`). The key is not case-sensitive. Changing it does not affect your folder, tag and file rules, but notes keep the old key. To replace it in all notes, use **Rename key in notes** in the settings. It lists the affected notes before anything is changed.
 
 ### Common Use Cases
 
@@ -179,6 +179,7 @@ All settings can be found through the search in Obsidian's settings.
 | Setting | Description | Default |
 |---------|-------------|---------|
 | **Frontmatter key** | Which frontmatter field to read for view mode | `current view` |
+| **Rename key in notes** | Replaces an old frontmatter key with the current one in all notes, after showing which notes are affected | - |
 | **Debounce timeout** | Delay (ms) before applying view mode to prevent rapid switching | `300` |
 
 ### Behavior Options
