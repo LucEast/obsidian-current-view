@@ -1,3 +1,12 @@
+## [1.8.1-beta.1](https://github.com/LucEast/obsidian-current-view/compare/1.8.0...1.8.1-beta.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* defer view mode switch for Templater folder templates ([#58](https://github.com/LucEast/obsidian-current-view/issues/58)) ([bc2cafd](https://github.com/LucEast/obsidian-current-view/commit/bc2cafd87a07e1fc362415505f4e9a15f5c41380))
+* defer view mode switch for Templater folder templates ([#58](https://github.com/LucEast/obsidian-current-view/issues/58)) ([be7c0d6](https://github.com/LucEast/obsidian-current-view/commit/be7c0d62eedce9cb64932cab33d57ff21000cd88))
+* keep rules working after the frontmatter key was changed ([d94dfb0](https://github.com/LucEast/obsidian-current-view/commit/d94dfb0dfcd27cc2196ec99a74f9b1134a06fa6c))
+
 # [1.8.0](https://github.com/LucEast/obsidian-current-view/compare/1.7.1...1.8.0) (2026-12-29)
 
 
