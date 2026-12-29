@@ -1,3 +1,10 @@
+# [1.9.0](https://github.com/LucEast/obsidian-current-view/compare/1.8.1...1.9.0) (2026-12-29)
+
+
+### Features
+
+* rename the frontmatter key in all notes ([31fb0ce](https://github.com/LucEast/obsidian-current-view/commit/31fb0cec416cccfdd79aa8e759f6cfea48dd12b7))
+
 ## [1.8.1](https://github.com/LucEast/obsidian-current-view/compare/1.8.0...1.8.1) (2026-12-29)
 
 

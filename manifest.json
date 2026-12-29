@@ -1,7 +1,7 @@
 {
 	"id": "current-view",
 	"name": "Current View",
-	"version": "1.8.1",
+	"version": "1.9.0",
 	"minAppVersion": "1.13.0",
 	"description": "Automatically set the view mode (Reading, Live Preview, Source) for notes using folder rules, file patterns, or frontmatter.",
 	"author": "Lucas Ostmann",
