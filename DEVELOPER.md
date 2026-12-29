@@ -26,7 +26,8 @@
 ## Build & Release
 
 - Production build: `npm run build` (tsc type-check + esbuild production bundle).
-- Release workflow (`.github/workflows/release.yml`) installs with `npm ci`, runs tests, then builds before semantic-release.
+- Release workflow (`.github/workflows/release.yml`) installs with `npm ci`, runs tests, builds, and signs `main.js` and `styles.css` before semantic-release publishes them.
+- Verify a downloaded release file: `gh attestation verify main.js --repo LucEast/obsidian-current-view`.
 
 ## Contribution Tips
 

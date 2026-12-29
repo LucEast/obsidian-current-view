@@ -152,8 +152,8 @@ export default class CurrentViewSettingsPlugin extends Plugin {
           } else if (this.changeNoticeGate.tryNotify()) {
             this.activeNotice?.hide();
             const modeLabel = MODE_LABELS[resolvedMode];
-            const frag = activeDocument.createDocumentFragment();
-            frag.createEl("span", {
+            const frag = createFragment();
+            frag.createSpan({
               text: `Current View: view mode changed to ${modeLabel}. `,
             });
             const btn = frag.createEl("button", { text: "Apply now" });
