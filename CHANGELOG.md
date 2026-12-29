@@ -1,3 +1,5 @@
+## [1.9.1](https://github.com/LucEast/obsidian-current-view/compare/1.9.0...1.9.1) (2026-12-29)
+
 # [1.9.0](https://github.com/LucEast/obsidian-current-view/compare/1.8.1...1.9.0) (2026-12-29)
 
 
