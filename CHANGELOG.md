@@ -1,3 +1,10 @@
+# [1.8.0](https://github.com/LucEast/obsidian-current-view/compare/1.7.1...1.8.0) (2026-12-29)
+
+
+### Features
+
+* make all settings searchable and rules sortable ([ba4b9f3](https://github.com/LucEast/obsidian-current-view/commit/ba4b9f3172b06ba6b89868642dadd34a8afe605f))
+
 ## [1.7.1](https://github.com/LucEast/obsidian-current-view/compare/1.7.0...1.7.1) (2026-12-29)
 
 
