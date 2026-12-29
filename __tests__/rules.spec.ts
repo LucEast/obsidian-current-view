@@ -166,6 +166,11 @@ describe("matchesFilePattern", () => {
     ["c++.md", "note.md", false],
     ["a.md", "a-md-notes.md", false],
     ["[draft", "[draft.md", false],
+    // Examples from the README
+    ["^Notes/draft", "Notes/draft-1.md", true],
+    ["^Notes/draft", "Archive/Notes/draft-1.md", false],
+    ["Notes/todo.md", "notes/Todo.md", true],
+    ["^draft", "Draft.md", false],
     // Patterns with a slash are also matched against the path
     ["Notes/regex-live.*", "Notes/regex-live-1.md", true],
     ["Notes/regex-read.*", "Notes/regex-live-1.md", false],

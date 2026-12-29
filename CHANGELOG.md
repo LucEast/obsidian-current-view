@@ -1,29 +1,11 @@
-# [1.7.0-beta.3](https://github.com/LucEast/obsidian-current-view/compare/1.7.0-beta.2...1.7.0-beta.3) (2026-12-28)
-
-
-### Features
-
-* show how many notes a file pattern matches in the settings ([092e426](https://github.com/LucEast/obsidian-current-view/commit/092e4263021728e281367d778289c72633c9d95a))
-
-# [1.7.0-beta.2](https://github.com/LucEast/obsidian-current-view/compare/1.7.0-beta.1...1.7.0-beta.2) (2026-12-28)
-
-
-### Features
-
-* match file patterns containing a slash against the full path ([c684a93](https://github.com/LucEast/obsidian-current-view/commit/c684a93a6b8892e4e5afc292ca01e04c8368c4d4))
-
-# [1.7.0-beta.1](https://github.com/LucEast/obsidian-current-view/compare/1.6.5...1.7.0-beta.1) (2026-12-28)
-
-
-### Bug Fixes
-
-* defer view mode switch for Templater folder templates ([#58](https://github.com/LucEast/obsidian-current-view/issues/58)) ([bc2cafd](https://github.com/LucEast/obsidian-current-view/commit/bc2cafd87a07e1fc362415505f4e9a15f5c41380))
-* defer view mode switch for Templater folder templates ([#58](https://github.com/LucEast/obsidian-current-view/issues/58)) ([be7c0d6](https://github.com/LucEast/obsidian-current-view/commit/be7c0d62eedce9cb64932cab33d57ff21000cd88))
+# [1.7.0](https://github.com/LucEast/obsidian-current-view/compare/1.6.5...1.7.0) (2026-12-28)
 
 
 ### Features
 
 * add commands to lock notes, re-apply rules, and explain the view mode ([bf45d14](https://github.com/LucEast/obsidian-current-view/commit/bf45d1499621f709a58166887861c27738a6d762))
+* match file patterns containing a slash against the full path ([c684a93](https://github.com/LucEast/obsidian-current-view/commit/c684a93a6b8892e4e5afc292ca01e04c8368c4d4))
+* show how many notes a file pattern matches in the settings ([092e426](https://github.com/LucEast/obsidian-current-view/commit/092e4263021728e281367d778289c72633c9d95a))
 * show the view mode and its reason in the status bar ([94955e1](https://github.com/LucEast/obsidian-current-view/commit/94955e10e8e33109dfb12a48644e986b5dc46157))
 
 ## [1.6.5](https://github.com/LucEast/obsidian-current-view/compare/1.6.4...1.6.5) (2026-12-28)
