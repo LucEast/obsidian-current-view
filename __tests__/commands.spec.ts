@@ -4,7 +4,7 @@ import { notices, restoreEnvironment, setupPlugin, stubEnvironment } from "./hel
 vi.mock("../src/ui/notebook-navigator", () => ({
   initNotebookNavigatorIntegration: () => undefined,
   destroyNotebookNavigatorIntegration: () => undefined,
-  decorateNotebookNavigator: () => undefined,
+  refreshNotebookNavigator: () => undefined,
 }));
 
 const key = "current view";
