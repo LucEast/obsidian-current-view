@@ -1,4 +1,9 @@
-import { resolveViewModeDecision, normalizeFrontmatterMode } from "../src/lib/view-mode";
+import {
+  getFrontmatterValue,
+  normalizeFrontmatterMode,
+  parseRuleMode,
+  resolveViewModeDecision,
+} from "../src/lib/view-mode";
 import { normalizePath, isPathWithin } from "../src/config/settings";
 
 const key = "current view";
@@ -8,7 +13,6 @@ describe("resolveViewModeDecision", () => {
     const result = resolveViewModeDecision({
       matchedRuleModes: [`${key}: reading`, `${key}: live`],
       frontmatterValue: null,
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "live", source: "rule" });
@@ -18,7 +22,6 @@ describe("resolveViewModeDecision", () => {
     const result = resolveViewModeDecision({
       matchedRuleModes: [],
       frontmatterValue: "source",
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "source", source: "frontmatter" });
@@ -28,7 +31,6 @@ describe("resolveViewModeDecision", () => {
     const result = resolveViewModeDecision({
       matchedRuleModes: [`${key}: source`, `${key}: live`],
       frontmatterValue: "reading",
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "reading", source: "frontmatter" });
@@ -38,7 +40,6 @@ describe("resolveViewModeDecision", () => {
     const result = resolveViewModeDecision({
       matchedRuleModes: [`${key}: reading`, "default"],
       frontmatterValue: "live",
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "live", source: "frontmatter" });
@@ -46,9 +47,8 @@ describe("resolveViewModeDecision", () => {
 
   test("returns null when no valid source is available", () => {
     const result = resolveViewModeDecision({
-      matchedRuleModes: ["invalidkey: live"],
+      matchedRuleModes: [`${key}: invalid`],
       frontmatterValue: 42,
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: null, source: null });
@@ -58,10 +58,40 @@ describe("resolveViewModeDecision", () => {
     const result = resolveViewModeDecision({
       matchedRuleModes: [`${key}: reading`, `${key}: source`, `${key}: live`],
       frontmatterValue: null,
-      customFrontmatterKey: key,
     });
 
     expect(result).toEqual({ mode: "live", source: "rule" });
+  });
+});
+
+describe("parseRuleMode", () => {
+  test.each([
+    ["current view: reading", "reading"],
+    ["an older key: live", "live"],
+    ["my:view: source", "source"],
+    ["default: live", "live"],
+    ["default", null],
+    ["current view: invalid", null],
+    ["", null],
+    [undefined, null],
+  ])("reads %s as %s", (rawMode, expected) => {
+    expect(parseRuleMode(rawMode)).toBe(expected);
+  });
+});
+
+describe("getFrontmatterValue", () => {
+  test("ignores the case of the key", () => {
+    expect(getFrontmatterValue({ "Current View": "live" }, key)).toBe("live");
+    expect(getFrontmatterValue({ "current view": "live" }, "Current View")).toBe("live");
+  });
+
+  test("prefers an exact match", () => {
+    expect(getFrontmatterValue({ "Current View": "live", [key]: "source" }, key)).toBe("source");
+  });
+
+  test("returns null without the key", () => {
+    expect(getFrontmatterValue({ other: "live" }, key)).toBeNull();
+    expect(getFrontmatterValue(undefined, key)).toBeNull();
   });
 });
 

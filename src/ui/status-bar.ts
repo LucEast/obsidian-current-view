@@ -53,7 +53,7 @@ export class ViewModeStatusBar {
     explanation.matches.forEach((match) => {
       menu.addItem((item) =>
         item
-          .setTitle(describeMatchWithMode(match, plugin.settings.customFrontmatterKey))
+          .setTitle(describeMatchWithMode(match))
           .setChecked(match === explanation.winner)
           .setDisabled(true)
       );

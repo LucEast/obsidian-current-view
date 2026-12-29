@@ -91,7 +91,7 @@ describe("lock icons", () => {
     layoutReady();
     await settle();
 
-    expect(badgeIn(locked)?.getAttribute("aria-label")).toBe(`Locked ${reading}`);
+    expect(badgeIn(locked)?.getAttribute("aria-label")).toBe("Locked reading");
     expect(badgeIn(folder)).not.toBeNull();
     expect(badgeIn(free)).toBeNull();
   });
