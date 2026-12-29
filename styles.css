@@ -45,9 +45,38 @@
   color: var(--text-on-accent);
 }
 
-/* Settings: file pattern with an invalid regular expression */
-input.current-view-invalid {
-  border-color: var(--text-error);
+/* Settings: the controls of a rule use the whole row. Its name is only needed for the search. */
+.current-view-rule .setting-item-info {
+  display: none;
+}
+
+.setting-item.current-view-rule .setting-item-control {
+  min-width: 100%;
+  max-width: 100%;
+  flex-wrap: wrap;
+  row-gap: var(--size-4-1);
+}
+
+.current-view-rule .search-input-container {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 6em;
+}
+
+/* Match count and error go below the controls. */
+.current-view-rule .current-view-match-count {
+  order: 1;
+  flex: 1 1 100%;
+  text-align: start;
+}
+
+.current-view-rule .current-view-match-count:empty {
+  display: none;
+}
+
+.current-view-rule .setting-item-error {
+  order: 1;
+  text-align: start;
 }
 
 /* Status bar item while no note is active */
