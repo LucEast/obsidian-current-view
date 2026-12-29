@@ -309,21 +309,15 @@ See [CLAUDE.md](CLAUDE.md) for development guidelines and architecture overview.
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes using conventional commits (`git commit -m 'feat: add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report bugs, suggest features and open a pull request.
 
 ---
 
 ## 💡 Support
 
 If you encounter issues or have feature requests:
-- 🐛 [Report a bug](https://github.com/LucEast/obsidian-current-view/issues/new?template=bug_report.md)
-- 💡 [Request a feature](https://github.com/LucEast/obsidian-current-view/issues/new?template=feature_request.md)
+- 🐛 [Report a bug](https://github.com/LucEast/obsidian-current-view/issues/new?template=bug-report.yaml)
+- 💡 [Request a feature](https://github.com/LucEast/obsidian-current-view/issues/new)
 - 💬 [Start a discussion](https://github.com/LucEast/obsidian-current-view/discussions)
 
 ---

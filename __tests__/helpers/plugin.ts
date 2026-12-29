@@ -118,7 +118,7 @@ export const stubEnvironment = () => {
   notices().length = 0;
   const createEl = () => ({ addEventListener: () => undefined });
   vi.stubGlobal("window", globalThis);
-  vi.stubGlobal("activeDocument", { createDocumentFragment: () => ({ createEl }) });
+  vi.stubGlobal("createFragment", () => ({ createEl, createSpan: createEl }));
 };
 
 export const restoreEnvironment = () => {
