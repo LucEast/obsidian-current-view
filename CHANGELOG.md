@@ -1,3 +1,16 @@
+# [1.8.0-beta.1](https://github.com/LucEast/obsidian-current-view/compare/1.7.1...1.8.0-beta.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* defer view mode switch for Templater folder templates ([#58](https://github.com/LucEast/obsidian-current-view/issues/58)) ([bc2cafd](https://github.com/LucEast/obsidian-current-view/commit/bc2cafd87a07e1fc362415505f4e9a15f5c41380))
+* defer view mode switch for Templater folder templates ([#58](https://github.com/LucEast/obsidian-current-view/issues/58)) ([be7c0d6](https://github.com/LucEast/obsidian-current-view/commit/be7c0d62eedce9cb64932cab33d57ff21000cd88))
+
+
+### Features
+
+* make all settings searchable and rules sortable ([ba4b9f3](https://github.com/LucEast/obsidian-current-view/commit/ba4b9f3172b06ba6b89868642dadd34a8afe605f))
+
 ## [1.7.1](https://github.com/LucEast/obsidian-current-view/compare/1.7.0...1.7.1) (2026-12-29)
 
 
