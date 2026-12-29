@@ -77,6 +77,8 @@ export class Menu {
 
 export const setIcon = () => undefined;
 
+export class AbstractInputSuggest {}
+
 export class PluginSettingTab {
   app: App;
   plugin: Plugin;
