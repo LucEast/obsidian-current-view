@@ -79,6 +79,13 @@
   text-align: start;
 }
 
+/* Dialog to rename the key: list of the affected notes */
+.current-view-rename-preview ul {
+  max-height: 12em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 /* Status bar item while no note is active */
 .current-view-hidden {
   display: none;

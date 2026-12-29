@@ -79,6 +79,8 @@ export const setIcon = () => undefined;
 
 export class AbstractInputSuggest {}
 
+export class Modal {}
+
 export class PluginSettingTab {
   app: App;
   plugin: Plugin;

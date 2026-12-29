@@ -22,6 +22,7 @@ import { describePatternMatches, isValidFilePattern } from "../lib/rules";
 import { MODE_LABELS, parseRuleMode, VIEW_MODES } from "../lib/view-mode";
 import { decorateFileExplorer } from "./context-menu";
 import { FolderSuggest } from "./folder-suggest";
+import { RenameKeyModal } from "./rename-key-modal";
 
 type RuleListKey = "folderRules" | "tagRules" | "filePatterns";
 type Rule = PathRule | TagRule | PatternRule;
@@ -72,6 +73,16 @@ export class CurrentViewSettingsTab extends PluginSettingTab {
           type: "text",
           key: "customFrontmatterKey",
           placeholder: DEFAULT_SETTINGS.customFrontmatterKey,
+        },
+      },
+      {
+        name: "Rename key in notes",
+        desc: "Notes keep their old key when you change it here. Replace it with the current one in all notes. You see the affected notes first.",
+        aliases: ["migrate", "property"],
+        render: (setting) => {
+          setting.addButton((button) =>
+            button.setButtonText("Rename…").onClick(() => new RenameKeyModal(this.plugin).open())
+          );
         },
       },
       {
